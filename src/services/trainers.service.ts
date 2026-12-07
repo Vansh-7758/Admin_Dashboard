@@ -4,6 +4,7 @@ import type {
   PaginatedResponse,
   PaginationParams,
   User,
+  RecruitMemberInput,
   CreateTrainerInput,
   UpdateTrainerInput,
 } from '@/types'
@@ -17,7 +18,7 @@ export const trainersService = {
     return apiClient.get<ApiResponse<User>>(`/api/trainers/${id}`)
   },
 
-  async create(data: CreateTrainerInput): Promise<ApiResponse<User>> {
+  async create(data: RecruitMemberInput | CreateTrainerInput): Promise<ApiResponse<User>> {
     return apiClient.post<ApiResponse<User>>('/api/trainers', data)
   },
 

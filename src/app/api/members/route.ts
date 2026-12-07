@@ -1,13 +1,17 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { hashPassword } from '@/lib/auth'
-import { createMemberSchema } from '@/lib/validators/member'
+import { requireAdmin } from '@/lib/auth'
+import { recruitMemberSchema } from '@/lib/validators/member'
+import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
 import { successResponse, errorResponse, paginatedResponse } from '@/lib/api-response'
 import { parsePaginationParams, paginationArgs } from '@/lib/utils'
 
-// GET /api/members — List all clients with pagination, search, sort
+// GET /api/members — List all clients associated with this gym
 export async function GET(request: NextRequest) {
   try {
+    const session = await requireAdmin(request.headers.get('authorization'))
+    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+
     const { page, pageSize, search, sortBy, sortOrder } = parsePaginationParams(
       request.nextUrl.searchParams
     )
@@ -18,9 +22,10 @@ export async function GET(request: NextRequest) {
       isDeleted: false,
       ...(search && {
         OR: [
-          { name: { contains: search } },
-          { email: { contains: search } },
-          { phone: { contains: search } },
+          { name: { contains: search, mode: 'insensitive' as const } },
+          { email: { contains: search, mode: 'insensitive' as const } },
+          { memberId: { contains: search, mode: 'insensitive' as const } },
+          { phone: { contains: search, mode: 'insensitive' as const } },
         ],
       }),
       ...(status && { status: status as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' }),
@@ -30,7 +35,7 @@ export async function GET(request: NextRequest) {
       prisma.user.findMany({
         where,
         select: {
-          id: true, name: true, email: true, phone: true, gender: true,
+          id: true, memberId: true, name: true, email: true, phone: true, gender: true,
           dateOfBirth: true, role: true, heightCm: true, weightKg: true,
           status: true, avatarUrl: true, createdAt: true, updatedAt: true,
           memberships: {
@@ -42,7 +47,7 @@ export async function GET(request: NextRequest) {
           clientAllocations: {
             where: { isActive: true },
             take: 1,
-            select: { trainer: { select: { id: true, name: true } } },
+            select: { trainer: { select: { id: true, memberId: true, name: true } } },
           },
         },
         orderBy: { [sortBy === 'name' || sortBy === 'email' || sortBy === 'createdAt' ? sortBy : 'createdAt']: sortOrder },
@@ -58,11 +63,14 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/members — Create a new client
+// POST /api/members — Recruit an existing client by permanent Member ID
 export async function POST(request: NextRequest) {
   try {
+    const session = await requireAdmin(request.headers.get('authorization'))
+    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+
     const body = await request.json()
-    const parsed = createMemberSchema.safeParse(body)
+    const parsed = recruitMemberSchema.safeParse(body)
 
     if (!parsed.success) {
       const fieldErrors: Record<string, string[]> = {}
@@ -74,59 +82,78 @@ export async function POST(request: NextRequest) {
       return errorResponse('Validation failed', 422, fieldErrors)
     }
 
-    const { password, ...data } = parsed.data
+    const { memberId } = parsed.data
 
-    // Check duplicate email
-    const existing = await prisma.user.findUnique({ where: { email: data.email } })
-    if (existing) {
-      return errorResponse('Email already exists', 409)
+    // Prevent duplicate recruitment in this gym
+    const existingActive = await prisma.user.findFirst({
+      where: { memberId, isDeleted: false },
+    })
+    if (existingActive) {
+      return errorResponse('This client is already recruited in your gym.', 409)
     }
 
-    const passwordHash = await hashPassword(password)
+    // Validate & associate via authoritative shared Trainer/Client backend
+    const profile = await sharedAppApi.recruitMember(memberId, 'CLIENT')
 
-    const member = await prisma.user.create({
-      data: {
-        ...data,
-        passwordHash,
-        role: 'CLIENT',
-        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined,
-      },
-      select: {
-        id: true, name: true, email: true, phone: true, gender: true,
-        dateOfBirth: true, role: true, heightCm: true, weightKg: true,
-        status: true, createdAt: true,
-      },
+    // Associate or re-activate local gym projection without creating an active/paid membership
+    const existingRecord = await prisma.user.findFirst({
+      where: { OR: [{ memberId: profile.memberId }, { email: profile.email }] },
     })
 
-    // Trigger Python FastAPI AI Health Risk Assessment (Port 8000)
-    try {
-      fetch('http://localhost:8000/api/v1/ai/member/health-risk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          age: 28,
-          bmi: (data.weightKg && data.heightCm) ? Math.round(data.weightKg / Math.pow(data.heightCm / 100, 2)) : 22.5,
-          systolic_bp: 120,
-          diastolic_bp: 80
+    const member = existingRecord
+      ? await prisma.user.update({
+          where: { id: existingRecord.id },
+          data: {
+            memberId: profile.memberId,
+            name: profile.name,
+            email: profile.email,
+            phone: profile.phone ?? null,
+            gender: profile.gender ?? null,
+            dateOfBirth: profile.dateOfBirth ? new Date(profile.dateOfBirth) : null,
+            address: profile.address ?? null,
+            heightCm: profile.heightCm ?? null,
+            weightKg: profile.weightKg ?? null,
+            avatarUrl: profile.avatarUrl ?? null,
+            role: 'CLIENT',
+            status: 'ACTIVE',
+            isDeleted: false,
+            deletedAt: null,
+          },
+          select: {
+            id: true, memberId: true, name: true, email: true, phone: true, gender: true,
+            dateOfBirth: true, role: true, heightCm: true, weightKg: true,
+            status: true, createdAt: true,
+          },
         })
-      }).catch(err => console.log('Python FastAPI notification dispatch (port 8000):', err.message))
-    } catch (e) {}
-
-    // Trigger Express Standalone Backend Webhook (Port 5000)
-    try {
-      fetch('http://localhost:5000/api/express/webhooks/payment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          event: 'member.created',
-          payload: { memberId: member.id, name: member.name, email: member.email }
+      : await prisma.user.create({
+          data: {
+            memberId: profile.memberId,
+            name: profile.name,
+            email: profile.email,
+            passwordHash: '!SHARED_AUTH_MANAGED!',
+            phone: profile.phone ?? null,
+            gender: profile.gender ?? null,
+            dateOfBirth: profile.dateOfBirth ? new Date(profile.dateOfBirth) : undefined,
+            address: profile.address ?? null,
+            heightCm: profile.heightCm ?? null,
+            weightKg: profile.weightKg ?? null,
+            avatarUrl: profile.avatarUrl ?? null,
+            role: 'CLIENT',
+            status: 'ACTIVE',
+          },
+          select: {
+            id: true, memberId: true, name: true, email: true, phone: true, gender: true,
+            dateOfBirth: true, role: true, heightCm: true, weightKg: true,
+            status: true, createdAt: true,
+          },
         })
-      }).catch(err => console.log('Express backend webhook dispatch (port 5000):', err.message))
-    } catch (e) {}
 
-    return successResponse(member, 'Member created successfully', 201)
+    return successResponse(member, 'Client recruited successfully', 201)
   } catch (error) {
+    if (error instanceof SharedApiError) {
+      return errorResponse(error.message, error.statusCode)
+    }
     console.error('POST /api/members error:', error)
-    return errorResponse('Failed to create member', 500)
+    return errorResponse('Failed to recruit client', 500)
   }
 }

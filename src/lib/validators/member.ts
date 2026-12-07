@@ -58,5 +58,14 @@ export const updateMemberSchema = z.object({
   status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']).optional(),
 })
 
+export const recruitMemberSchema = z.object({
+  memberId: z
+    .string()
+    .trim()
+    .min(3, 'Client Member ID is required')
+    .max(100, 'Member ID is too long'),
+})
+
+export type RecruitMemberInput = z.infer<typeof recruitMemberSchema>
 export type CreateMemberInput = z.infer<typeof createMemberSchema>
 export type UpdateMemberInput = z.infer<typeof updateMemberSchema>

@@ -1,28 +1,38 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAdmin } from '@/lib/auth'
 import { createMembershipSchema } from '@/lib/validators/membership'
 import { successResponse, errorResponse, paginatedResponse } from '@/lib/api-response'
 import { parsePaginationParams, paginationArgs } from '@/lib/utils'
 
 export async function GET(request: NextRequest) {
   try {
+    const session = await requireAdmin(request.headers.get('authorization'))
+    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+
     const { page, pageSize, search, sortBy, sortOrder } = parsePaginationParams(request.nextUrl.searchParams)
     const status = request.nextUrl.searchParams.get('status') || undefined
 
     const where = {
       isDeleted: false,
+      client: {
+        role: 'CLIENT',
+        isDeleted: false,
+        ...(search && {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' as const } },
+            { email: { contains: search, mode: 'insensitive' as const } },
+            { memberId: { contains: search, mode: 'insensitive' as const } },
+          ],
+        }),
+      },
       ...(status && { status: status as 'ACTIVE' | 'EXPIRED' | 'FROZEN' }),
-      ...(search && {
-        client: {
-          OR: [{ name: { contains: search } }, { email: { contains: search } }],
-        },
-      }),
     }
 
     const [memberships, total] = await Promise.all([
       prisma.membership.findMany({
         where,
-        include: { client: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+        include: { client: { select: { id: true, memberId: true, name: true, email: true, avatarUrl: true } } },
         orderBy: { [sortBy === 'startDate' || sortBy === 'endDate' || sortBy === 'amount' ? sortBy : 'createdAt']: sortOrder },
         ...paginationArgs(page, pageSize),
       }),
@@ -38,6 +48,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await requireAdmin(request.headers.get('authorization'))
+    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+
     const body = await request.json()
     const parsed = createMembershipSchema.safeParse(body)
     if (!parsed.success) {
@@ -52,19 +65,34 @@ export async function POST(request: NextRequest) {
 
     const { clientId, planName, amount, startDate, endDate } = parsed.data
 
-    // Check client exists
-    const client = await prisma.user.findFirst({ where: { id: clientId, role: 'CLIENT', isDeleted: false } })
-    if (!client) return errorResponse('Client not found', 404)
-
-    // Expire any existing active memberships
-    await prisma.membership.updateMany({
-      where: { clientId, status: 'ACTIVE' },
-      data: { status: 'EXPIRED' },
+    // Check client is associated and active in this gym
+    const client = await prisma.user.findFirst({
+      where: { id: clientId, role: 'CLIENT', isDeleted: false },
+      select: { id: true, status: true },
     })
+    if (!client) return errorResponse('Client is not associated with this gym', 404)
+    if (client.status !== 'ACTIVE') {
+      return errorResponse('Cannot create membership for an inactive or suspended client', 422)
+    }
 
-    const membership = await prisma.membership.create({
-      data: { clientId, planName, amount, startDate: new Date(startDate), endDate: new Date(endDate), status: 'ACTIVE' },
-      include: { client: { select: { id: true, name: true, email: true } } },
+    const membership = await prisma.$transaction(async (tx) => {
+      // Preserve history by expiring previous active memberships for this client
+      await tx.membership.updateMany({
+        where: { clientId, status: 'ACTIVE', isDeleted: false },
+        data: { status: 'EXPIRED' },
+      })
+
+      return tx.membership.create({
+        data: {
+          clientId,
+          planName,
+          amount,
+          startDate: new Date(startDate),
+          endDate: new Date(endDate),
+          status: 'ACTIVE',
+        },
+        include: { client: { select: { id: true, memberId: true, name: true, email: true } } },
+      })
     })
 
     return successResponse(membership, 'Membership created successfully', 201)

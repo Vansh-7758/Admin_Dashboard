@@ -46,6 +46,7 @@ export interface User {
   dateOfBirth?: string | null
   address?: string | null
   role: Role
+  memberId?: string | null
   heightCm?: number | null
   weightKg?: number | null
   status: UserStatus
@@ -180,6 +181,7 @@ export interface JWTPayload {
   userId: string
   email: string
   role: Role
+  memberId?: string | null
   name: string
 }
 
@@ -226,6 +228,10 @@ export interface UpdateMemberInput {
   heightCm?: number
   weightKg?: number
   status?: UserStatus
+}
+
+export interface RecruitMemberInput {
+  memberId: string
 }
 
 export interface CreateTrainerInput {

@@ -39,5 +39,14 @@ export const updateTrainerSchema = z.object({
   status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']).optional(),
 })
 
+export const recruitTrainerSchema = z.object({
+  memberId: z
+    .string()
+    .trim()
+    .min(3, 'Trainer Member ID is required')
+    .max(100, 'Member ID is too long'),
+})
+
+export type RecruitTrainerInput = z.infer<typeof recruitTrainerSchema>
 export type CreateTrainerInput = z.infer<typeof createTrainerSchema>
 export type UpdateTrainerInput = z.infer<typeof updateTrainerSchema>

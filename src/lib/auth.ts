@@ -88,4 +88,21 @@ export async function getSessionFromHeader(
   }
 }
 
+/**
+ * Require an authenticated ADMIN session for Owner/Admin API routes.
+ * Checks the HTTP-only cookie first, then Bearer header if present.
+ */
+export async function requireAdmin(
+  authHeader?: string | null
+): Promise<JWTPayload | null> {
+  const session =
+    (await getSession()) ||
+    (authHeader ? await getSessionFromHeader(authHeader) : null)
+
+  if (!session || session.role !== 'ADMIN') {
+    return null
+  }
+  return session
+}
+
 export { COOKIE_NAME }

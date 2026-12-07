@@ -32,10 +32,8 @@ import {
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
-  createTrainerSchema,
+  recruitTrainerSchema,
   updateTrainerSchema,
-  type CreateTrainerInput,
-  type UpdateTrainerInput,
 } from '@/lib/validators/trainer'
 import {
   useTrainers,
@@ -84,16 +82,11 @@ export default function TrainersPage() {
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
 
-  // React Hook Form for Add
+  // React Hook Form for Recruit by Member ID
   const addForm = useForm<any>({
-    resolver: zodResolver(createTrainerSchema),
+    resolver: zodResolver(recruitTrainerSchema),
     defaultValues: {
-      name: '',
-      email: '',
-      password: '',
-      phone: '',
-      specialization: '',
-      experience: undefined,
+      memberId: '',
     },
   })
 
@@ -102,17 +95,17 @@ export default function TrainersPage() {
     resolver: zodResolver(updateTrainerSchema),
   })
 
-  // Handle Add Submit
+  // Handle Recruit Submit
   const onAddSubmit = (data: any) => {
     createTrainerMutation.mutate(data, {
       onSuccess: () => {
-        toast({ title: 'Success', description: 'Trainer created successfully', variant: 'success' })
+        toast({ title: 'Success', description: 'Trainer recruited successfully', variant: 'success' })
         setIsAddOpen(false)
         addForm.reset()
         refetch()
       },
       onError: (err: any) => {
-        toast({ title: 'Error', description: err.message || 'Failed to create trainer', variant: 'error' })
+        toast({ title: 'Error', description: err.message || 'Failed to recruit trainer', variant: 'error' })
       },
     })
   }
@@ -279,51 +272,29 @@ export default function TrainersPage() {
         </CardContent>
       </Card>
 
-      {/* Add Trainer Dialog */}
+      {/* Recruit Trainer Dialog */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Add New Trainer</DialogTitle>
-            <DialogDescription>Create a profile for a gym coach/instructor</DialogDescription>
+            <DialogTitle>Recruit Trainer</DialogTitle>
+            <DialogDescription>Associate an existing trainer using their permanent Trainer Member ID</DialogDescription>
           </DialogHeader>
           <form onSubmit={addForm.handleSubmit(onAddSubmit)} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="trainer-name">Full Name</Label>
-              <Input id="trainer-name" error={addForm.formState.errors.name?.message as any} {...addForm.register('name')} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="trainer-email">Email Address</Label>
-              <Input id="trainer-email" type="email" error={addForm.formState.errors.email?.message as any} {...addForm.register('email')} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="trainer-password">Password</Label>
-              <Input id="trainer-password" type="password" error={addForm.formState.errors.password?.message as any} {...addForm.register('password')} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="trainer-phone">Phone Number</Label>
-              <Input id="trainer-phone" error={addForm.formState.errors.phone?.message as any} {...addForm.register('phone')} />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="trainer-spec">Specialization</Label>
-                <Input id="trainer-spec" placeholder="e.g. CrossFit" error={addForm.formState.errors.specialization?.message as any} {...addForm.register('specialization')} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="trainer-exp">Experience (Years)</Label>
-                <Input
-                  id="trainer-exp"
-                  type="number"
-                  error={addForm.formState.errors.experience?.message as any}
-                  {...addForm.register('experience', { valueAsNumber: true })}
-                />
-              </div>
+              <Label htmlFor="trainer-member-id">Trainer Member ID</Label>
+              <Input
+                id="trainer-member-id"
+                placeholder="e.g. TRN-102938"
+                error={addForm.formState.errors.memberId?.message as any}
+                {...addForm.register('memberId')}
+              />
             </div>
 
             <DialogFooter>
               <DialogClose>
                 <Button variant="outline" type="button" disabled={createTrainerMutation.isPending}>Cancel</Button>
               </DialogClose>
-              <Button type="submit" isLoading={createTrainerMutation.isPending}>Create Trainer</Button>
+              <Button type="submit" isLoading={createTrainerMutation.isPending}>Recruit Trainer</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -387,13 +358,13 @@ export default function TrainersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirm Dialog */}
+      {/* Remove Gym Association Confirm Dialog */}
       <ConfirmDialog
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
         onConfirm={onDeleteConfirm}
-        title={`Delete trainer ${selectedTrainer?.name}?`}
-        description="Are you sure you want to delete this trainer? Clients allocated to this trainer will need reassignment."
+        title={`Remove trainer ${selectedTrainer?.name} from gym?`}
+        description="This removes the trainer's association with your gym and deactivates their active client pairings while preserving their global account and historical records."
         isLoading={deleteTrainerMutation.isPending}
       />
     </div>

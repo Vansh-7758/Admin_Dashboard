@@ -26,6 +26,7 @@ model User {
   dateOfBirth    DateTime?  @map("date_of_birth")
   address        String?    @db.Text
   role           String     @default("CLIENT") // ADMIN, TRAINER, CLIENT
+  memberId       String?    @unique @map("member_id") // Permanent Member ID from shared Trainer/Client app
   heightCm       Float?     @map("height_cm")
   weightKg       Float?     @map("weight_kg")
   status         String     @default("ACTIVE") // ACTIVE, INACTIVE, SUSPENDED
@@ -86,8 +87,8 @@ model TrainerAllocation {
   trainer User @relation("TrainerAllocations", fields: [trainerId], references: [id], onDelete: Cascade)
   client  User @relation("ClientAllocations", fields: [clientId], references: [id], onDelete: Cascade)
 
-  @@unique([trainerId, clientId])
   @@map("trainer_allocations")
+  @@index([trainerId, clientId])
   @@index([trainerId])
   @@index([clientId])
   @@index([isActive])

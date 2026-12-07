@@ -5,6 +5,7 @@ import type {
   PaginationParams,
   User,
   UserWithRelations,
+  RecruitMemberInput,
   CreateMemberInput,
   UpdateMemberInput,
 } from '@/types'
@@ -18,7 +19,7 @@ export const membersService = {
     return apiClient.get<ApiResponse<UserWithRelations>>(`/api/members/${id}`)
   },
 
-  async create(data: CreateMemberInput): Promise<ApiResponse<User>> {
+  async create(data: RecruitMemberInput | CreateMemberInput): Promise<ApiResponse<User>> {
     return apiClient.post<ApiResponse<User>>('/api/members', data)
   },
 

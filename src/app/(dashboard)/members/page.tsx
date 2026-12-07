@@ -25,7 +25,7 @@ import {
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
-  createMemberSchema,
+  recruitMemberSchema,
   updateMemberSchema,
 } from '@/lib/validators/member'
 import {
@@ -76,19 +76,11 @@ export default function MembersPage() {
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
 
-  // React Hook Form for Add
+  // React Hook Form for Recruit by Member ID
   const addForm = useForm<any>({
-    resolver: zodResolver(createMemberSchema),
+    resolver: zodResolver(recruitMemberSchema),
     defaultValues: {
-      name: '',
-      email: '',
-      password: '',
-      phone: '',
-      gender: 'MALE',
-      dateOfBirth: '',
-      address: '',
-      heightCm: undefined,
-      weightKg: undefined,
+      memberId: '',
     },
   })
 
@@ -97,17 +89,17 @@ export default function MembersPage() {
     resolver: zodResolver(updateMemberSchema),
   })
 
-  // Handle Add Member Submit
+  // Handle Recruit Member Submit
   const onAddSubmit = (data: any) => {
     createMemberMutation.mutate(data as any, {
       onSuccess: () => {
-        toast({ title: 'Success', description: 'Member created successfully', variant: 'success' })
+        toast({ title: 'Success', description: 'Client recruited successfully', variant: 'success' })
         setIsAddOpen(false)
         addForm.reset()
         refetch()
       },
       onError: (err: any) => {
-        toast({ title: 'Error', description: err.message || 'Failed to create member', variant: 'error' })
+        toast({ title: 'Error', description: err.message || 'Failed to recruit client', variant: 'error' })
       },
     })
   }
@@ -370,76 +362,29 @@ export default function MembersPage() {
         <UserPlus className="h-6 w-6" />
       </button>
 
-      {/* Add Member Dialog */}
+      {/* Recruit Member Dialog */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Add New Member</DialogTitle>
-            <DialogDescription>Create a profile for a new gym member</DialogDescription>
+            <DialogTitle>Recruit Member</DialogTitle>
+            <DialogDescription>Associate an existing client using their permanent Client Member ID</DialogDescription>
           </DialogHeader>
           <form onSubmit={addForm.handleSubmit(onAddSubmit)} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="add-name">Full Name</Label>
-                <Input id="add-name" error={addForm.formState.errors.name?.message as any} {...addForm.register('name')} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="add-email">Email Address</Label>
-                <Input id="add-email" type="email" error={addForm.formState.errors.email?.message as any} {...addForm.register('email')} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="add-password">Password</Label>
-                <Input id="add-password" type="password" error={addForm.formState.errors.password?.message as any} {...addForm.register('password')} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="add-phone">Phone Number</Label>
-                <Input id="add-phone" error={addForm.formState.errors.phone?.message as any} {...addForm.register('phone')} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="add-gender">Gender</Label>
-                <select
-                  id="add-gender"
-                  {...addForm.register('gender')}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none"
-                >
-                  <option value="MALE">Male</option>
-                  <option value="FEMALE">Female</option>
-                  <option value="OTHER">Other</option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="add-dob">Date of Birth</Label>
-                <Input id="add-dob" type="date" error={addForm.formState.errors.dateOfBirth?.message as any} {...addForm.register('dateOfBirth')} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="add-height">Height (cm)</Label>
-                <Input
-                  id="add-height"
-                  type="number"
-                  error={addForm.formState.errors.heightCm?.message as any}
-                  {...addForm.register('heightCm', { valueAsNumber: true })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="add-weight">Weight (kg)</Label>
-                <Input
-                  id="add-weight"
-                  type="number"
-                  error={addForm.formState.errors.weightKg?.message as any}
-                  {...addForm.register('weightKg', { valueAsNumber: true })}
-                />
-              </div>
-            </div>
             <div className="space-y-2">
-              <Label htmlFor="add-address">Home Address</Label>
-              <Textarea id="add-address" error={addForm.formState.errors.address?.message as any} {...addForm.register('address')} />
+              <Label htmlFor="add-member-id">Client Member ID</Label>
+              <Input
+                id="add-member-id"
+                placeholder="e.g. CLI-102938"
+                error={addForm.formState.errors.memberId?.message as any}
+                {...addForm.register('memberId')}
+              />
             </div>
 
             <DialogFooter>
               <DialogClose>
                 <Button variant="outline" type="button" disabled={createMemberMutation.isPending}>Cancel</Button>
               </DialogClose>
-              <Button type="submit" isLoading={createMemberMutation.isPending}>Create Member</Button>
+              <Button type="submit" isLoading={createMemberMutation.isPending}>Recruit Member</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -528,13 +473,13 @@ export default function MembersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirm Dialog */}
+      {/* Remove Gym Association Confirm Dialog */}
       <ConfirmDialog
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
         onConfirm={onDeleteConfirm}
-        title={`Delete member ${selectedMember?.name}?`}
-        description="Are you sure you want to delete this member? All their data, including memberships and health records, will be archived or deleted permanently. This action cannot be undone."
+        title={`Remove member ${selectedMember?.name} from gym?`}
+        description="This removes the client's association with your gym and deactivates active trainer pairings while preserving their global account, health data, and historical records."
         isLoading={deleteMemberMutation.isPending}
       />
     </div>

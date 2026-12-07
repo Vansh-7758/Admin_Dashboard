@@ -1,19 +1,28 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { hashPassword } from '@/lib/auth'
-import { createTrainerSchema } from '@/lib/validators/trainer'
+import { requireAdmin } from '@/lib/auth'
+import { recruitTrainerSchema } from '@/lib/validators/trainer'
+import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
 import { successResponse, errorResponse, paginatedResponse } from '@/lib/api-response'
 import { parsePaginationParams, paginationArgs } from '@/lib/utils'
 
 export async function GET(request: NextRequest) {
   try {
+    const session = await requireAdmin(request.headers.get('authorization'))
+    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+
     const { page, pageSize, search, sortBy, sortOrder } = parsePaginationParams(request.nextUrl.searchParams)
 
     const where = {
       role: 'TRAINER' as const,
       isDeleted: false,
       ...(search && {
-        OR: [{ name: { contains: search } }, { email: { contains: search } }, { specialization: { contains: search } }],
+        OR: [
+          { name: { contains: search, mode: 'insensitive' as const } },
+          { email: { contains: search, mode: 'insensitive' as const } },
+          { memberId: { contains: search, mode: 'insensitive' as const } },
+          { specialization: { contains: search, mode: 'insensitive' as const } },
+        ],
       }),
     }
 
@@ -21,7 +30,7 @@ export async function GET(request: NextRequest) {
       prisma.user.findMany({
         where,
         select: {
-          id: true, name: true, email: true, phone: true, specialization: true,
+          id: true, memberId: true, name: true, email: true, phone: true, specialization: true,
           experience: true, status: true, avatarUrl: true, createdAt: true,
           _count: { select: { trainerAllocations: { where: { isActive: true } } } },
         },
@@ -40,8 +49,11 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await requireAdmin(request.headers.get('authorization'))
+    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+
     const body = await request.json()
-    const parsed = createTrainerSchema.safeParse(body)
+    const parsed = recruitTrainerSchema.safeParse(body)
     if (!parsed.success) {
       const fieldErrors: Record<string, string[]> = {}
       for (const issue of parsed.error.issues) {
@@ -52,19 +64,70 @@ export async function POST(request: NextRequest) {
       return errorResponse('Validation failed', 422, fieldErrors)
     }
 
-    const { password, ...data } = parsed.data
-    const existing = await prisma.user.findUnique({ where: { email: data.email } })
-    if (existing) return errorResponse('Email already exists', 409)
+    const { memberId } = parsed.data
 
-    const passwordHash = await hashPassword(password)
-    const trainer = await prisma.user.create({
-      data: { ...data, passwordHash, role: 'TRAINER' },
-      select: { id: true, name: true, email: true, phone: true, specialization: true, experience: true, status: true, createdAt: true },
+    // Prevent duplicate recruitment in this gym
+    const existingActive = await prisma.user.findFirst({
+      where: { memberId, isDeleted: false },
+    })
+    if (existingActive) {
+      return errorResponse('This trainer is already recruited in your gym.', 409)
+    }
+
+    // Validate & associate via authoritative shared Trainer/Client backend
+    const profile = await sharedAppApi.recruitMember(memberId, 'TRAINER')
+
+    // Associate or re-activate local gym projection without creating a duplicate global account
+    const existingRecord = await prisma.user.findFirst({
+      where: { OR: [{ memberId: profile.memberId }, { email: profile.email }] },
     })
 
-    return successResponse(trainer, 'Trainer created successfully', 201)
+    const trainer = existingRecord
+      ? await prisma.user.update({
+          where: { id: existingRecord.id },
+          data: {
+            memberId: profile.memberId,
+            name: profile.name,
+            email: profile.email,
+            phone: profile.phone ?? null,
+            specialization: profile.specialization ?? null,
+            experience: profile.experience ?? null,
+            avatarUrl: profile.avatarUrl ?? null,
+            role: 'TRAINER',
+            status: 'ACTIVE',
+            isDeleted: false,
+            deletedAt: null,
+          },
+          select: {
+            id: true, memberId: true, name: true, email: true, phone: true,
+            specialization: true, experience: true, status: true, createdAt: true,
+          },
+        })
+      : await prisma.user.create({
+          data: {
+            memberId: profile.memberId,
+            name: profile.name,
+            email: profile.email,
+            passwordHash: '!SHARED_AUTH_MANAGED!',
+            phone: profile.phone ?? null,
+            specialization: profile.specialization ?? null,
+            experience: profile.experience ?? null,
+            avatarUrl: profile.avatarUrl ?? null,
+            role: 'TRAINER',
+            status: 'ACTIVE',
+          },
+          select: {
+            id: true, memberId: true, name: true, email: true, phone: true,
+            specialization: true, experience: true, status: true, createdAt: true,
+          },
+        })
+
+    return successResponse(trainer, 'Trainer recruited successfully', 201)
   } catch (error) {
+    if (error instanceof SharedApiError) {
+      return errorResponse(error.message, error.statusCode)
+    }
     console.error('POST /api/trainers error:', error)
-    return errorResponse('Failed to create trainer', 500)
+    return errorResponse('Failed to recruit trainer', 500)
   }
 }
