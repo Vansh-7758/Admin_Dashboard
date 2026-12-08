@@ -4,17 +4,18 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { loginSchema, type LoginInput } from '@/lib/validators/auth'
+import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from '@/lib/validators/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dumbbell, Eye, EyeOff, Sparkles, HeartPulse, Activity } from 'lucide-react'
+import { Dumbbell, Eye, EyeOff, Sparkles, Activity } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 
 export default function LoginPage() {
   const router = useRouter()
   const { toast } = useToast()
+  const [mode, setMode] = useState<'login' | 'register'>('login')
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -25,6 +26,11 @@ export default function LoginPage() {
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
+  })
+
+  const registerForm = useForm<RegisterInput>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: { name: '', email: '', password: '' },
   })
 
   const onSubmit = async (data: LoginInput) => {
@@ -44,6 +50,31 @@ export default function LoginPage() {
       }
 
       toast({ title: 'Welcome back!', description: 'Redirecting to dashboard...', variant: 'success' })
+      router.push('/dashboard')
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong. Please try again.', variant: 'error' })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const onRegisterSubmit = async (data: RegisterInput) => {
+    setIsLoading(true)
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      })
+      const result = await res.json()
+
+      if (!res.ok) {
+        toast({ title: 'Registration Failed', description: result.message, variant: 'error' })
+        return
+      }
+
+      toast({ title: 'Account Created!', description: 'Redirecting to dashboard...', variant: 'success' })
       router.push('/dashboard')
     } catch {
       toast({ title: 'Error', description: 'Something went wrong. Please try again.', variant: 'error' })
@@ -135,56 +166,137 @@ export default function LoginPage() {
 
           <Card className="w-full glass-card border-border/40 shadow-xl bg-card/60 backdrop-blur-xl">
             <CardHeader className="text-center pb-4">
-              <CardTitle className="text-xl font-bold">Sign in to Executive Portal</CardTitle>
-              <CardDescription>Enter your credentials to access the admin dashboard</CardDescription>
+              <CardTitle className="text-xl font-bold">
+                {mode === 'login' ? 'Sign in to Executive Portal' : 'Create Admin Account'}
+              </CardTitle>
+              <CardDescription>
+                {mode === 'login'
+                  ? 'Enter your credentials to access the admin dashboard'
+                  : 'Register a new gym owner/admin account'}
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="admin@gymadmin.com"
-                    autoComplete="email"
-                    error={errors.email?.message}
-                    {...register('email')}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <div className="relative">
+              {mode === 'login' ? (
+                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email</Label>
                     <Input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      autoComplete="current-password"
-                      error={errors.password?.message}
-                      {...register('password')}
+                      id="email"
+                      type="email"
+                      placeholder="admin@gymadmin.com"
+                      autoComplete="email"
+                      error={errors.email?.message}
+                      {...register('email')}
                     />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="password">Password</Label>
+                    <div className="relative">
+                      <Input
+                        id="password"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="••••••••"
+                        autoComplete="current-password"
+                        error={errors.password?.message}
+                        {...register('password')}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <Button type="submit" className="w-full bg-primary hover:bg-primary/90 mt-2" isLoading={isLoading}>
+                    Sign In
+                  </Button>
+
+                  <p className="text-center text-xs text-muted-foreground mt-4">
+                    Don&apos;t have an account?{' '}
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                      onClick={() => setMode('register')}
+                      className="text-primary hover:underline font-medium"
                     >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
+                      Create an account
                     </button>
+                  </p>
+                </form>
+              ) : (
+                <form onSubmit={registerForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="reg-name">Full Name</Label>
+                    <Input
+                      id="reg-name"
+                      type="text"
+                      placeholder="Anshul"
+                      autoComplete="name"
+                      error={registerForm.formState.errors.name?.message}
+                      {...registerForm.register('name')}
+                    />
                   </div>
-                </div>
 
-                <Button type="submit" className="w-full bg-primary hover:bg-primary/90 mt-2" isLoading={isLoading}>
-                  Sign In
-                </Button>
+                  <div className="space-y-2">
+                    <Label htmlFor="reg-email">Email</Label>
+                    <Input
+                      id="reg-email"
+                      type="email"
+                      placeholder="owner@gym.com"
+                      autoComplete="email"
+                      error={registerForm.formState.errors.email?.message}
+                      {...registerForm.register('email')}
+                    />
+                  </div>
 
-                <p className="text-center text-xs text-muted-foreground mt-4">
-                  Default Credentials: <code className="bg-muted px-1.5 py-0.5 rounded text-primary">admin@gymadmin.com</code> / <code className="bg-muted px-1.5 py-0.5 rounded text-primary">Admin@123</code>
-                </p>
-              </form>
+                  <div className="space-y-2">
+                    <Label htmlFor="reg-password">Password</Label>
+                    <div className="relative">
+                      <Input
+                        id="reg-password"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="Min 8 chars (A-Z, a-z, 0-9)"
+                        autoComplete="new-password"
+                        error={registerForm.formState.errors.password?.message}
+                        {...registerForm.register('password')}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <Button type="submit" className="w-full bg-primary hover:bg-primary/90 mt-2" isLoading={isLoading}>
+                    Create Account
+                  </Button>
+
+                  <p className="text-center text-xs text-muted-foreground mt-4">
+                    Already have an account?{' '}
+                    <button
+                      type="button"
+                      onClick={() => setMode('login')}
+                      className="text-primary hover:underline font-medium"
+                    >
+                      Sign in
+                    </button>
+                  </p>
+                </form>
+              )}
             </CardContent>
           </Card>
         </div>
