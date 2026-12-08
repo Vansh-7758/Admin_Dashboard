@@ -108,7 +108,10 @@ function isTimeoutError(error: unknown): boolean {
   return error.name === 'TimeoutError' || error.name === 'AbortError'
 }
 
-async function parseErrorAndThrow(response: Response): Promise<never> {
+async function parseErrorAndThrow(
+  response: Response,
+  context: 'member' | 'gym_registration' = 'member'
+): Promise<never> {
   let payload: Record<string, unknown> = {}
   try {
     payload = (await response.json()) as Record<string, unknown>
@@ -117,7 +120,52 @@ async function parseErrorAndThrow(response: Response): Promise<never> {
   }
 
   const serverMessage =
-    typeof payload.message === 'string' ? payload.message : undefined
+    typeof payload.message === 'string'
+      ? payload.message
+      : typeof payload.error === 'string'
+        ? payload.error
+        : undefined
+
+  if (context === 'gym_registration') {
+    if (response.status === 404) {
+      throw new SharedApiError(
+        serverMessage ||
+          'Shared gym registration endpoint was not found (HTTP 404). Verify SHARED_APP_API_URL has no trailing /api and that /api/integration/gyms/register is deployed.',
+        404,
+        'REGISTRATION_ENDPOINT_NOT_FOUND'
+      )
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new SharedApiError(
+        serverMessage ||
+          `Gym registration authorization failed (HTTP ${response.status}).`,
+        response.status,
+        'REGISTRATION_UNAUTHORIZED'
+      )
+    }
+    if (response.status === 409) {
+      throw new SharedApiError(
+        serverMessage || 'Gym is already registered (HTTP 409).',
+        409,
+        'REGISTRATION_CONFLICT'
+      )
+    }
+    if (response.status === 400 || response.status === 422) {
+      throw new SharedApiError(
+        serverMessage ||
+          `Gym registration validation failed (HTTP ${response.status}).`,
+        response.status,
+        'VALIDATION_FAILED'
+      )
+    }
+
+    throw new SharedApiError(
+      serverMessage ||
+        `Shared gym registration service returned HTTP ${response.status}.`,
+      response.status,
+      'UPSTREAM_ERROR'
+    )
+  }
 
   if (response.status === 404) {
     throw new SharedApiError(
@@ -249,7 +297,7 @@ export const sharedAppApi = {
     }
 
     if (!response.ok) {
-      await parseErrorAndThrow(response)
+      await parseErrorAndThrow(response, 'gym_registration')
     }
 
     const payload = (await response.json()) as Record<string, unknown>
