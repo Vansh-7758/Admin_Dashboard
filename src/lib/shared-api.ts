@@ -18,6 +18,32 @@ export interface SharedMemberProfile {
   associatedGymId?: string | null
 }
 
+export type SharedPaymentStatus =
+  | 'PENDING_ADMIN_CONFIRMATION'
+  | 'CONFIRMED'
+  | 'REJECTED'
+
+export interface SharedPaymentRequest {
+  id: string
+  clientName: string
+  clientMemberId: string
+  gymId?: string | null
+  planName: string
+  duration: string
+  trainerOption: string
+  amount: number
+  paymentMethod: string
+  status: SharedPaymentStatus
+  createdAt: string
+  rejectionReason?: string | null
+}
+
+export interface SharedPaymentActionResponse {
+  paymentRequestId: string
+  status: SharedPaymentStatus
+  message?: string
+}
+
 export interface SharedGymRegistrationRequest {
   name: string
   address?: string
@@ -110,7 +136,7 @@ function isTimeoutError(error: unknown): boolean {
 
 async function parseErrorAndThrow(
   response: Response,
-  context: 'member' | 'gym_registration' = 'member'
+  context: 'member' | 'gym_registration' | 'payment' = 'member'
 ): Promise<never> {
   let payload: Record<string, unknown> = {}
   try {
@@ -125,6 +151,43 @@ async function parseErrorAndThrow(
       : typeof payload.error === 'string'
         ? payload.error
         : undefined
+
+  if (context === 'payment') {
+    if (response.status === 404) {
+      throw new SharedApiError(
+        serverMessage || 'Payment request was not found.',
+        404,
+        'PAYMENT_REQUEST_NOT_FOUND'
+      )
+    }
+    if (response.status === 409) {
+      throw new SharedApiError(
+        serverMessage || 'This payment request has already been processed.',
+        409,
+        'PAYMENT_ALREADY_PROCESSED'
+      )
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new SharedApiError(
+        serverMessage || 'Unauthorized or invalid gym integration credentials.',
+        response.status,
+        'FORBIDDEN'
+      )
+    }
+    if (response.status === 400 || response.status === 422) {
+      throw new SharedApiError(
+        serverMessage || 'Invalid payment verification request.',
+        response.status,
+        'VALIDATION_FAILED'
+      )
+    }
+
+    throw new SharedApiError(
+      serverMessage || 'Shared payment service returned an error. Please try again later.',
+      502,
+      'UPSTREAM_ERROR'
+    )
+  }
 
   if (context === 'gym_registration') {
     if (response.status === 404) {
@@ -254,7 +317,8 @@ function unwrapMemberProfile(
 
 async function callSharedApi<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  errorContext: 'member' | 'gym_registration' | 'payment' = 'member'
 ): Promise<T> {
   const { baseUrl, apiKey, timeoutMs } = await getIntegrationConfig()
 
@@ -287,7 +351,7 @@ async function callSharedApi<T>(
   }
 
   if (!response.ok) {
-    await parseErrorAndThrow(response)
+    await parseErrorAndThrow(response, errorContext)
   }
 
   const payload = (await response.json()) as Record<string, unknown>
@@ -453,4 +517,189 @@ export const sharedAppApi = {
       return null
     }
   },
+
+  /**
+   * Fetch pending cash membership payment requests for this gym.
+   */
+  async getPendingPayments(): Promise<SharedPaymentRequest[]> {
+    const rawResponse = await callSharedApi<unknown>(
+      '/api/integration/payments/pending',
+      { method: 'GET' },
+      'payment'
+    )
+
+    const list = Array.isArray(rawResponse)
+      ? rawResponse
+      : Array.isArray((rawResponse as Record<string, unknown>)?.requests)
+        ? ((rawResponse as Record<string, unknown>).requests as unknown[])
+        : Array.isArray((rawResponse as Record<string, unknown>)?.paymentRequests)
+          ? ((rawResponse as Record<string, unknown>).paymentRequests as unknown[])
+          : Array.isArray((rawResponse as Record<string, unknown>)?.items)
+            ? ((rawResponse as Record<string, unknown>).items as unknown[])
+            : []
+
+    return list.map((item) => normalizePaymentRequest(item as Record<string, unknown>))
+  },
+
+  /**
+   * Confirm a pending cash membership payment request on the shared backend.
+   */
+  async confirmCashPayment(
+    paymentRequestId: string
+  ): Promise<SharedPaymentActionResponse> {
+    const rawResponse = await callSharedApi<Record<string, unknown>>(
+      '/api/integration/payments/confirm',
+      {
+        method: 'POST',
+        body: JSON.stringify({ payment_request_id: paymentRequestId.trim() }),
+      },
+      'payment'
+    )
+
+    const status = String(
+      rawResponse.payment_status ?? rawResponse.status ?? 'CONFIRMED'
+    ).toUpperCase() as SharedPaymentStatus
+
+    return {
+      paymentRequestId:
+        (typeof rawResponse.payment_request_id === 'string' && rawResponse.payment_request_id) ||
+        (typeof rawResponse.id === 'string' && rawResponse.id) ||
+        paymentRequestId.trim(),
+      status,
+      message: typeof rawResponse.message === 'string' ? rawResponse.message : undefined,
+    }
+  },
+
+  /**
+   * Reject a pending cash membership payment request with a reason on the shared backend.
+   */
+  async rejectCashPayment(
+    paymentRequestId: string,
+    rejectionReason: string
+  ): Promise<SharedPaymentActionResponse> {
+    const rawResponse = await callSharedApi<Record<string, unknown>>(
+      '/api/integration/payments/reject',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          payment_request_id: paymentRequestId.trim(),
+          rejection_reason: rejectionReason.trim(),
+        }),
+      },
+      'payment'
+    )
+
+    const status = String(
+      rawResponse.payment_status ?? rawResponse.status ?? 'REJECTED'
+    ).toUpperCase() as SharedPaymentStatus
+
+    return {
+      paymentRequestId:
+        (typeof rawResponse.payment_request_id === 'string' && rawResponse.payment_request_id) ||
+        (typeof rawResponse.id === 'string' && rawResponse.id) ||
+        paymentRequestId.trim(),
+      status,
+      message: typeof rawResponse.message === 'string' ? rawResponse.message : undefined,
+    }
+  },
+}
+
+function normalizePaymentRequest(raw: Record<string, unknown>): SharedPaymentRequest {
+  const client = (raw.client && typeof raw.client === 'object' ? raw.client : {}) as Record<string, unknown>
+  const plan = (raw.plan && typeof raw.plan === 'object' ? raw.plan : {}) as Record<string, unknown>
+
+  const id =
+    (typeof raw.id === 'string' && raw.id) ||
+    (typeof raw.payment_request_id === 'string' && raw.payment_request_id) ||
+    (typeof raw.paymentRequestId === 'string' && raw.paymentRequestId) ||
+    ''
+
+  const clientName =
+    (typeof raw.clientName === 'string' && raw.clientName) ||
+    (typeof raw.client_name === 'string' && raw.client_name) ||
+    (typeof client.name === 'string' && client.name) ||
+    'Unknown Client'
+
+  const clientMemberId =
+    (typeof raw.clientMemberId === 'string' && raw.clientMemberId) ||
+    (typeof raw.client_member_id === 'string' && raw.client_member_id) ||
+    (typeof raw.memberId === 'string' && raw.memberId) ||
+    (typeof raw.member_id === 'string' && raw.member_id) ||
+    (typeof client.memberId === 'string' && client.memberId) ||
+    (typeof client.member_id === 'string' && client.member_id) ||
+    '—'
+
+  const planName =
+    (typeof raw.planName === 'string' && raw.planName) ||
+    (typeof raw.plan_name === 'string' && raw.plan_name) ||
+    (typeof raw.membership_plan === 'string' && raw.membership_plan) ||
+    (typeof plan.name === 'string' && plan.name) ||
+    'Membership Plan'
+
+  const durationRaw =
+    raw.duration ??
+    raw.membership_duration ??
+    raw.durationDays ??
+    raw.duration_days ??
+    plan.durationDays ??
+    plan.duration_days
+  const duration =
+    typeof durationRaw === 'number'
+      ? `${durationRaw} days`
+      : typeof durationRaw === 'string' && durationRaw
+        ? durationRaw
+        : '—'
+
+  const trainerRaw =
+    raw.trainerOption ?? raw.trainer_option ?? raw.withTrainer ?? raw.with_trainer ?? raw.includeTrainer
+  const trainerOption =
+    typeof trainerRaw === 'boolean'
+      ? trainerRaw
+        ? 'With Trainer'
+        : 'Without Trainer'
+      : typeof trainerRaw === 'string' && trainerRaw
+        ? trainerRaw
+        : 'Without Trainer'
+
+  const amountRaw = raw.amount ?? raw.payableAmount ?? raw.payable_amount ?? 0
+  const amount = typeof amountRaw === 'number' ? amountRaw : Number(amountRaw) || 0
+
+  const paymentMethod =
+    (typeof raw.paymentMethod === 'string' && raw.paymentMethod) ||
+    (typeof raw.payment_method === 'string' && raw.payment_method) ||
+    'CASH'
+
+  const rawStatus = String(
+    raw.paymentStatus ?? raw.payment_status ?? raw.status ?? 'PENDING_ADMIN_CONFIRMATION'
+  ).toUpperCase()
+  const status: SharedPaymentStatus =
+    rawStatus === 'CONFIRMED' || rawStatus === 'REJECTED'
+      ? rawStatus
+      : 'PENDING_ADMIN_CONFIRMATION'
+
+  const createdAt =
+    (typeof raw.createdAt === 'string' && raw.createdAt) ||
+    (typeof raw.created_at === 'string' && raw.created_at) ||
+    new Date().toISOString()
+
+  return {
+    id,
+    clientName,
+    clientMemberId,
+    gymId:
+      (typeof raw.gymId === 'string' && raw.gymId) ||
+      (typeof raw.gym_id === 'string' && raw.gym_id) ||
+      null,
+    planName,
+    duration,
+    trainerOption,
+    amount,
+    paymentMethod,
+    status,
+    createdAt,
+    rejectionReason:
+      (typeof raw.rejectionReason === 'string' && raw.rejectionReason) ||
+      (typeof raw.rejection_reason === 'string' && raw.rejection_reason) ||
+      null,
+  }
 }

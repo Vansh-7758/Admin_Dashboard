@@ -43,6 +43,7 @@ export const NAV_ITEMS = [
     items: [
       { label: 'Members', href: '/members', icon: 'Users' },
       { label: 'Memberships', href: '/memberships', icon: 'CreditCard' },
+      { label: 'Payment Requests', href: '/payment-requests', icon: 'Banknote' },
       { label: 'Trainers', href: '/trainers', icon: 'Dumbbell' },
       { label: 'Allocations', href: '/allocations', icon: 'GitBranch' },
     ],

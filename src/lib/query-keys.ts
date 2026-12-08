@@ -49,4 +49,8 @@ export const queryKeys = {
     membershipGrowth: ['dashboard', 'membershipGrowth'] as const,
     revenueTrend: ['dashboard', 'revenueTrend'] as const,
   },
+  payments: {
+    all: ['payments'] as const,
+    pending: ['payments', 'pending'] as const,
+  },
 } as const
