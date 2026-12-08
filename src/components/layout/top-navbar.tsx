@@ -17,6 +17,7 @@ import {
   LayoutDashboard,
   Users,
   CreditCard,
+  Banknote,
   GitBranch,
   ChevronDown,
   HeartPulse,
@@ -78,6 +79,7 @@ export function TopNavbar() {
     { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { label: 'Members', href: '/members', icon: Users },
     { label: 'Memberships', href: '/memberships', icon: CreditCard },
+    { label: 'Payments', href: '/payment-requests', icon: Banknote },
     { label: 'Trainers', href: '/trainers', icon: Dumbbell },
     { label: 'Allocations', href: '/allocations', icon: GitBranch },
   ]
