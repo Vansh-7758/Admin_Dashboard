@@ -183,9 +183,14 @@ export default function AllocationsPage() {
                       <option value="">-- Choose Member --</option>
                       {/* Show unallocated clients first, then allocated ones */}
                       <optgroup label="Unassigned Members">
-                        {unassignedClients.map((c) => (
-                          <option key={c.id} value={c.id}>{c.name}</option>
-                        ))}
+                        {unassignedClients.map((c: any) => {
+                          const hasPlan = c.memberships?.[0]?.status === 'ACTIVE'
+                          return (
+                            <option key={c.id} value={c.id}>
+                              {c.name} {hasPlan ? '(Active Plan)' : '(Requires Active Membership)'}
+                            </option>
+                          )
+                        })}
                       </optgroup>
                       <optgroup label="Reassign (Already Assigned)">
                         {clients.filter(c => activeAllocatedClientIds.includes(c.id)).map((c) => (

@@ -136,7 +136,7 @@ function isTimeoutError(error: unknown): boolean {
 
 async function parseErrorAndThrow(
   response: Response,
-  context: 'member' | 'gym_registration' | 'payment' = 'member'
+  context: 'member' | 'gym_registration' | 'payment' | 'allocation' = 'member'
 ): Promise<never> {
   let payload: Record<string, unknown> = {}
   try {
@@ -151,6 +151,36 @@ async function parseErrorAndThrow(
       : typeof payload.error === 'string'
         ? payload.error
         : undefined
+
+  if (context === 'allocation') {
+    if (response.status === 404) {
+      throw new SharedApiError(
+        serverMessage || 'Trainer or client was not found in the shared platform.',
+        404,
+        'ALLOCATION_NOT_FOUND'
+      )
+    }
+    if (response.status === 400 || response.status === 422 || response.status === 409) {
+      throw new SharedApiError(
+        serverMessage || 'Allocation could not be completed. Ensure the client has an active membership.',
+        response.status,
+        'ALLOCATION_INVALID'
+      )
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new SharedApiError(
+        serverMessage || 'Unauthorized or invalid gym integration credentials.',
+        response.status,
+        'FORBIDDEN'
+      )
+    }
+
+    throw new SharedApiError(
+      serverMessage || 'Shared allocation service returned an error. Please try again later.',
+      502,
+      'UPSTREAM_ERROR'
+    )
+  }
 
   if (context === 'payment') {
     if (response.status === 404) {
@@ -318,7 +348,7 @@ function unwrapMemberProfile(
 async function callSharedApi<T>(
   path: string,
   options: RequestInit = {},
-  errorContext: 'member' | 'gym_registration' | 'payment' = 'member'
+  errorContext: 'member' | 'gym_registration' | 'payment' | 'allocation' = 'member'
 ): Promise<T> {
   const { baseUrl, apiKey, timeoutMs } = await getIntegrationConfig()
 
@@ -601,6 +631,46 @@ export const sharedAppApi = {
       status,
       message: typeof rawResponse.message === 'string' ? rawResponse.message : undefined,
     }
+  },
+
+  /**
+   * Sync a trainer-client allocation to the shared Vyayamai backend.
+   */
+  async assignTrainer(
+    trainerMemberId: string,
+    clientMemberId: string
+  ): Promise<void> {
+    await callSharedApi(
+      '/api/integration/allocations/assign',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          trainerMemberId: trainerMemberId.trim(),
+          clientMemberId: clientMemberId.trim(),
+        }),
+      },
+      'allocation'
+    )
+  },
+
+  /**
+   * Sync trainer-client unassignment to the shared Vyayamai backend.
+   */
+  async unassignTrainer(
+    trainerMemberId: string,
+    clientMemberId: string
+  ): Promise<void> {
+    await callSharedApi(
+      '/api/integration/allocations/unassign',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          trainerMemberId: trainerMemberId.trim(),
+          clientMemberId: clientMemberId.trim(),
+        }),
+      },
+      'allocation'
+    )
   },
 }
 
