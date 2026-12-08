@@ -16,6 +16,13 @@ export interface SharedMemberProfile {
   heightCm?: number | null
   weightKg?: number | null
   associatedGymId?: string | null
+  activeMembership?: {
+    planName?: string
+    amount?: number
+    startDate?: string
+    endDate?: string
+    status?: string
+  } | null
 }
 
 export type SharedPaymentStatus =
@@ -336,12 +343,48 @@ function unwrapMemberProfile(
     (typeof candidate.gymId === 'string' ? candidate.gymId : undefined) ??
     (typeof root.gymId === 'string' ? root.gymId : null)
 
+  const rawMembership = (
+    candidate.activeMembership && typeof candidate.activeMembership === 'object'
+      ? candidate.activeMembership
+      : candidate.membership && typeof candidate.membership === 'object'
+        ? candidate.membership
+        : root.activeMembership && typeof root.activeMembership === 'object'
+          ? root.activeMembership
+          : root.membership && typeof root.membership === 'object'
+            ? root.membership
+            : null
+  ) as Record<string, unknown> | null
+
   return {
     ...(candidate as unknown as SharedMemberProfile),
     memberId: resolvedMemberId,
     role: rawRole as 'TRAINER' | 'CLIENT',
     status: rawStatus as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED',
     associatedGymId,
+    activeMembership: rawMembership
+      ? {
+          planName:
+            (typeof rawMembership.planName === 'string' && rawMembership.planName) ||
+            (typeof rawMembership.plan_name === 'string' && rawMembership.plan_name) ||
+            'Membership Plan',
+          amount:
+            typeof rawMembership.amount === 'number'
+              ? rawMembership.amount
+              : Number(rawMembership.amount) || 0,
+          startDate:
+            (typeof rawMembership.startDate === 'string' && rawMembership.startDate) ||
+            (typeof rawMembership.start_date === 'string' && rawMembership.start_date) ||
+            undefined,
+          endDate:
+            (typeof rawMembership.endDate === 'string' && rawMembership.endDate) ||
+            (typeof rawMembership.end_date === 'string' && rawMembership.end_date) ||
+            undefined,
+          status:
+            typeof rawMembership.status === 'string'
+              ? rawMembership.status.toUpperCase()
+              : 'ACTIVE',
+        }
+      : null,
   }
 }
 

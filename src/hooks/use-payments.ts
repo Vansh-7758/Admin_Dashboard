@@ -1,7 +1,10 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { paymentsService } from '@/services/payments.service'
+import {
+  paymentsService,
+  type ConfirmCashPaymentPayload,
+} from '@/services/payments.service'
 import { queryKeys } from '@/lib/query-keys'
 
 export function usePendingPayments() {
@@ -16,8 +19,8 @@ export function usePendingPayments() {
 export function useConfirmCashPayment() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (paymentRequestId: string) =>
-      paymentsService.confirm(paymentRequestId),
+    mutationFn: (payload: string | ConfirmCashPaymentPayload) =>
+      paymentsService.confirm(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.payments.all })
       queryClient.invalidateQueries({ queryKey: queryKeys.memberships.all })

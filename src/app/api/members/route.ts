@@ -149,6 +149,34 @@ export async function POST(request: NextRequest) {
           },
         })
 
+    // Sync active membership if returned by the Shared backend
+    if (profile.activeMembership?.status === 'ACTIVE') {
+      const existingActiveMembership = await prisma.membership.findFirst({
+        where: { clientId: member.id, status: 'ACTIVE', isDeleted: false },
+        select: { id: true },
+      })
+      if (!existingActiveMembership) {
+        const startDate = profile.activeMembership.startDate
+          ? new Date(profile.activeMembership.startDate)
+          : new Date()
+        const endDate = profile.activeMembership.endDate
+          ? new Date(profile.activeMembership.endDate)
+          : new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000)
+
+        await prisma.membership.create({
+          data: {
+            clientId: member.id,
+            planName: profile.activeMembership.planName || 'Membership Plan',
+            amount: profile.activeMembership.amount ?? 0,
+            startDate,
+            endDate,
+            status: 'ACTIVE',
+            notes: 'Synced from Shared Vyayamai platform',
+          },
+        })
+      }
+    }
+
     return successResponse(member, 'Client recruited successfully', 201)
   } catch (error) {
     if (error instanceof SharedApiError) {

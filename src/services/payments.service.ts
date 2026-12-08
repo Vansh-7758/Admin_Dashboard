@@ -27,15 +27,25 @@ export interface PaymentActionResult {
   message?: string
 }
 
+export interface ConfirmCashPaymentPayload {
+  paymentRequestId: string
+  clientMemberId?: string
+  planName?: string
+  amount?: number
+  duration?: string
+}
+
 export const paymentsService = {
   async getPending(): Promise<ApiResponse<CashPaymentRequest[]>> {
     return apiClient.get<ApiResponse<CashPaymentRequest[]>>('/api/payments/pending')
   },
 
-  async confirm(paymentRequestId: string): Promise<ApiResponse<PaymentActionResult>> {
-    return apiClient.post<ApiResponse<PaymentActionResult>>('/api/payments/confirm', {
-      paymentRequestId,
-    })
+  async confirm(
+    payload: string | ConfirmCashPaymentPayload
+  ): Promise<ApiResponse<PaymentActionResult>> {
+    const body =
+      typeof payload === 'string' ? { paymentRequestId: payload } : payload
+    return apiClient.post<ApiResponse<PaymentActionResult>>('/api/payments/confirm', body)
   },
 
   async reject(

@@ -88,7 +88,15 @@ export default function PaymentRequestsPage() {
   const handleConfirmSubmit = () => {
     if (!selectedRequest || isActionBusy) return
 
-    confirmMutation.mutate(selectedRequest.id, {
+    confirmMutation.mutate(
+      {
+        paymentRequestId: selectedRequest.id,
+        clientMemberId: selectedRequest.clientMemberId,
+        planName: selectedRequest.planName,
+        amount: selectedRequest.amount,
+        duration: selectedRequest.duration,
+      },
+      {
       onSuccess: () => {
         toast({
           title: 'Payment Confirmed',
