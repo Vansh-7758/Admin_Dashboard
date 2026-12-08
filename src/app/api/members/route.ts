@@ -118,6 +118,7 @@ export async function POST(request: NextRequest) {
             status: 'ACTIVE',
             isDeleted: false,
             deletedAt: null,
+            ...(existingRecord.isDeleted && { createdAt: new Date() }),
           },
           select: {
             id: true, memberId: true, name: true, email: true, phone: true, gender: true,

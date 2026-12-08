@@ -96,6 +96,9 @@ export default function MembersPage() {
         toast({ title: 'Success', description: 'Client recruited successfully', variant: 'success' })
         setIsAddOpen(false)
         addForm.reset()
+        setSearch('')
+        setStatus('ALL')
+        setPage(1)
         refetch()
       },
       onError: (err: any) => {
