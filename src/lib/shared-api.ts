@@ -203,6 +203,55 @@ async function parseErrorAndThrow(
   )
 }
 
+function unwrapMemberProfile(
+  rawPayload: Record<string, unknown>,
+  fallbackMemberId?: string
+): SharedMemberProfile {
+  const root = (
+    rawPayload.data && typeof rawPayload.data === 'object'
+      ? rawPayload.data
+      : rawPayload
+  ) as Record<string, unknown>
+
+  const candidate = (
+    root.member && typeof root.member === 'object'
+      ? root.member
+      : root.user && typeof root.user === 'object'
+        ? root.user
+        : root.profile && typeof root.profile === 'object'
+          ? root.profile
+          : root
+  ) as Record<string, unknown>
+
+  const rawRole =
+    typeof candidate.role === 'string'
+      ? candidate.role.toUpperCase()
+      : undefined
+  const rawStatus =
+    typeof candidate.status === 'string'
+      ? candidate.status.toUpperCase()
+      : 'ACTIVE'
+  const resolvedMemberId =
+    (typeof candidate.memberId === 'string' && candidate.memberId) ||
+    (typeof candidate.permanentMemberId === 'string' && candidate.permanentMemberId) ||
+    fallbackMemberId ||
+    ''
+  const associatedGymId =
+    (typeof candidate.associatedGymId === 'string'
+      ? candidate.associatedGymId
+      : undefined) ??
+    (typeof candidate.gymId === 'string' ? candidate.gymId : undefined) ??
+    (typeof root.gymId === 'string' ? root.gymId : null)
+
+  return {
+    ...(candidate as unknown as SharedMemberProfile),
+    memberId: resolvedMemberId,
+    role: rawRole as 'TRAINER' | 'CLIENT',
+    status: rawStatus as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED',
+    associatedGymId,
+  }
+}
+
 async function callSharedApi<T>(
   path: string,
   options: RequestInit = {}
@@ -313,7 +362,7 @@ export const sharedAppApi = {
     expectedRole: 'TRAINER' | 'CLIENT'
   ): Promise<SharedMemberProfile> {
     const { gymId: localGymId } = await getIntegrationConfig()
-    const profile = await callSharedApi<SharedMemberProfile>(
+    const rawResponse = await callSharedApi<Record<string, unknown>>(
       '/api/integration/gym/recruit',
       {
         method: 'POST',
@@ -324,7 +373,21 @@ export const sharedAppApi = {
       }
     )
 
-    if (profile.role !== expectedRole) {
+    const profile = unwrapMemberProfile(rawResponse, memberId.trim())
+
+    if (!profile.memberId || !profile.email || !profile.name) {
+      console.error(
+        'Incomplete member profile keys from shared recruit endpoint:',
+        Object.keys(rawResponse || {})
+      )
+      throw new SharedApiError(
+        'Shared backend returned an incomplete member profile.',
+        502,
+        'INCOMPLETE_PROFILE'
+      )
+    }
+
+    if (profile.role && profile.role !== expectedRole) {
       throw new SharedApiError(
         `Invalid role: Member ID belongs to a ${profile.role}, expected ${expectedRole}.`,
         422,
@@ -352,7 +415,10 @@ export const sharedAppApi = {
       )
     }
 
-    return profile
+    return {
+      ...profile,
+      role: expectedRole,
+    }
   },
 
   /**
@@ -378,10 +444,11 @@ export const sharedAppApi = {
    */
   async getMemberProfile(memberId: string): Promise<SharedMemberProfile | null> {
     try {
-      return await callSharedApi<SharedMemberProfile>(
+      const rawResponse = await callSharedApi<Record<string, unknown>>(
         `/api/integration/members/${encodeURIComponent(memberId.trim())}`,
         { method: 'GET' }
       )
+      return unwrapMemberProfile(rawResponse, memberId.trim())
     } catch {
       return null
     }
