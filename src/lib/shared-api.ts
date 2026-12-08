@@ -1,3 +1,5 @@
+import { getPersistedGymCredentials } from '@/lib/gym-credentials'
+
 export interface SharedMemberProfile {
   memberId: string
   name: string
@@ -16,6 +18,41 @@ export interface SharedMemberProfile {
   associatedGymId?: string | null
 }
 
+export interface SharedGymRegistrationRequest {
+  name: string
+  address?: string
+  phone?: string
+  email?: string
+  city?: string
+  state?: string
+  pincode?: string
+  logoUrl?: string
+  ownerName?: string
+  ownerEmail?: string
+}
+
+export interface SharedGymRegistrationResponse {
+  gym: {
+    id: string
+    name: string
+    address?: string | null
+    phone?: string | null
+    email?: string | null
+    city?: string | null
+    state?: string | null
+    pincode?: string | null
+    logoUrl?: string | null
+  }
+  integrationKey: {
+    rawKey: string
+  }
+  owner?: {
+    id?: string
+    name?: string
+    email?: string
+  }
+}
+
 export class SharedApiError extends Error {
   public statusCode: number
   public code: string
@@ -28,48 +65,50 @@ export class SharedApiError extends Error {
   }
 }
 
-function getIntegrationConfig() {
-  const baseUrl = process.env.SHARED_APP_API_URL?.replace(/\/+$/, '')
-  const apiKey = process.env.SHARED_APP_API_KEY
-  const gymId = process.env.GYM_ID
+const DEFAULT_TIMEOUT_MS = 10_000
 
-  if (!baseUrl || !apiKey || !gymId) {
+function getTimeoutMs(): number {
+  const raw = process.env.SHARED_APP_API_TIMEOUT_MS
+  if (!raw) return DEFAULT_TIMEOUT_MS
+  const parsed = Number.parseInt(raw, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_TIMEOUT_MS
+}
+
+function getBaseUrl(): string {
+  const baseUrl = process.env.SHARED_APP_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) {
     throw new SharedApiError(
       'Shared Trainer/Client integration service is not configured. Please contact support.',
       503,
       'INTEGRATION_NOT_CONFIGURED'
     )
   }
-
-  return { baseUrl, apiKey, gymId }
+  return baseUrl
 }
 
-async function callSharedApi<T>(
-  path: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const { baseUrl, apiKey, gymId } = getIntegrationConfig()
+async function getIntegrationConfig() {
+  const baseUrl = getBaseUrl()
+  const persisted = await getPersistedGymCredentials()
+  const apiKey = persisted.integrationApiKey || process.env.SHARED_APP_API_KEY
+  const gymId = persisted.gymId || process.env.GYM_ID || null
 
-  let response: Response
-  try {
-    response = await fetch(`${baseUrl}${path}`, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'x-gym-id': gymId,
-        ...(options.headers || {}),
-      },
-      cache: 'no-store',
-    })
-  } catch {
+  if (!apiKey) {
     throw new SharedApiError(
-      'Shared Trainer/Client integration service is currently unavailable. Please try again later.',
+      'Gym integration credentials are not configured. Please register this gym in Settings.',
       503,
-      'SERVICE_UNAVAILABLE'
+      'INTEGRATION_NOT_CONFIGURED'
     )
   }
 
+  return { baseUrl, apiKey, gymId, timeoutMs: getTimeoutMs() }
+}
+
+function isTimeoutError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  return error.name === 'TimeoutError' || error.name === 'AbortError'
+}
+
+async function parseErrorAndThrow(response: Response): Promise<never> {
   let payload: Record<string, unknown> = {}
   try {
     payload = (await response.json()) as Record<string, unknown>
@@ -77,52 +116,144 @@ async function callSharedApi<T>(
     // Non-JSON response
   }
 
-  if (!response.ok) {
-    const serverMessage =
-      typeof payload.message === 'string' ? payload.message : undefined
+  const serverMessage =
+    typeof payload.message === 'string' ? payload.message : undefined
 
-    if (response.status === 404) {
+  if (response.status === 404) {
+    throw new SharedApiError(
+      serverMessage || 'Invalid Member ID. No matching account was found.',
+      404,
+      'INVALID_MEMBER_ID'
+    )
+  }
+  if (response.status === 409) {
+    throw new SharedApiError(
+      serverMessage || 'This record is already associated with a gym.',
+      409,
+      'ALREADY_ASSOCIATED'
+    )
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new SharedApiError(
+      serverMessage || 'Account is not eligible or unauthorized for gym association.',
+      response.status,
+      'FORBIDDEN'
+    )
+  }
+  if (response.status === 400 || response.status === 422) {
+    throw new SharedApiError(
+      serverMessage || 'Validation failed.',
+      response.status,
+      'VALIDATION_FAILED'
+    )
+  }
+
+  throw new SharedApiError(
+    'Shared Trainer/Client service returned an error. Please try again later.',
+    502,
+    'UPSTREAM_ERROR'
+  )
+}
+
+async function callSharedApi<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const { baseUrl, apiKey, timeoutMs } = await getIntegrationConfig()
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      ...options,
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Integration-API-Key': apiKey,
+        ...(options.headers || {}),
+      },
+      cache: 'no-store',
+    })
+  } catch (error) {
+    if (isTimeoutError(error)) {
       throw new SharedApiError(
-        serverMessage || 'Invalid Member ID. No matching account was found.',
-        404,
-        'INVALID_MEMBER_ID'
-      )
-    }
-    if (response.status === 409) {
-      throw new SharedApiError(
-        serverMessage || 'This member is already associated with a gym.',
-        409,
-        'ALREADY_ASSOCIATED'
-      )
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new SharedApiError(
-        serverMessage || 'Account is not eligible or unauthorized for gym association.',
-        response.status,
-        'FORBIDDEN'
-      )
-    }
-    if (response.status === 400 || response.status === 422) {
-      throw new SharedApiError(
-        serverMessage || 'Member validation failed.',
-        response.status,
-        'VALIDATION_FAILED'
+        'Shared Trainer/Client integration service timed out. Please try again.',
+        504,
+        'UPSTREAM_TIMEOUT'
       )
     }
 
     throw new SharedApiError(
-      'Shared Trainer/Client service returned an error. Please try again later.',
-      502,
-      'UPSTREAM_ERROR'
+      'Shared Trainer/Client integration service is currently unavailable. Please try again later.',
+      503,
+      'SERVICE_UNAVAILABLE'
     )
   }
 
+  if (!response.ok) {
+    await parseErrorAndThrow(response)
+  }
+
+  const payload = (await response.json()) as Record<string, unknown>
   return (payload.data ?? payload) as T
 }
 
 export const sharedAppApi = {
   getGymId(): string | null {
     return process.env.GYM_ID || null
+  },
+
+  /**
+   * Register this gym deployment with the shared Vyayamai backend using
+   * the server-only bootstrap secret.
+   */
+  async registerGym(
+    input: SharedGymRegistrationRequest
+  ): Promise<SharedGymRegistrationResponse> {
+    const baseUrl = getBaseUrl()
+    const bootstrapSecret = process.env.GYM_REGISTRATION_BOOTSTRAP_SECRET
+
+    if (!bootstrapSecret) {
+      throw new SharedApiError(
+        'Gym registration bootstrap secret is not configured on the server.',
+        503,
+        'BOOTSTRAP_NOT_CONFIGURED'
+      )
+    }
+
+    let response: Response
+    try {
+      response = await fetch(`${baseUrl}/api/integration/gyms/register`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(getTimeoutMs()),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Gym-Registration-Secret': bootstrapSecret,
+        },
+        body: JSON.stringify(input),
+        cache: 'no-store',
+      })
+    } catch (error) {
+      if (isTimeoutError(error)) {
+        throw new SharedApiError(
+          'Shared gym registration service timed out. Please try again.',
+          504,
+          'UPSTREAM_TIMEOUT'
+        )
+      }
+
+      throw new SharedApiError(
+        'Shared gym registration service is currently unavailable. Please try again later.',
+        503,
+        'SERVICE_UNAVAILABLE'
+      )
+    }
+
+    if (!response.ok) {
+      await parseErrorAndThrow(response)
+    }
+
+    const payload = (await response.json()) as Record<string, unknown>
+    return (payload.data ?? payload) as SharedGymRegistrationResponse
   },
 
   /**
@@ -133,7 +264,7 @@ export const sharedAppApi = {
     memberId: string,
     expectedRole: 'TRAINER' | 'CLIENT'
   ): Promise<SharedMemberProfile> {
-    const { gymId } = getIntegrationConfig()
+    const { gymId: localGymId } = await getIntegrationConfig()
     const profile = await callSharedApi<SharedMemberProfile>(
       '/api/integration/gym/recruit',
       {
@@ -141,7 +272,6 @@ export const sharedAppApi = {
         body: JSON.stringify({
           memberId: memberId.trim(),
           expectedRole,
-          gymId,
         }),
       }
     )
@@ -162,7 +292,11 @@ export const sharedAppApi = {
       )
     }
 
-    if (profile.associatedGymId && profile.associatedGymId !== gymId) {
+    if (
+      localGymId &&
+      profile.associatedGymId &&
+      profile.associatedGymId !== localGymId
+    ) {
       throw new SharedApiError(
         'This account is already associated with another gym.',
         409,
@@ -179,15 +313,13 @@ export const sharedAppApi = {
    */
   async disassociateMember(
     memberId: string,
-    role: 'TRAINER' | 'CLIENT'
+    _role?: 'TRAINER' | 'CLIENT'
   ): Promise<void> {
-    const { gymId } = getIntegrationConfig()
+    void _role
     await callSharedApi('/api/integration/gym/disassociate', {
       method: 'POST',
       body: JSON.stringify({
-        memberId,
-        role,
-        gymId,
+        memberId: memberId.trim(),
       }),
     })
   },
@@ -199,7 +331,7 @@ export const sharedAppApi = {
   async getMemberProfile(memberId: string): Promise<SharedMemberProfile | null> {
     try {
       return await callSharedApi<SharedMemberProfile>(
-        `/api/integration/members/${encodeURIComponent(memberId)}`,
+        `/api/integration/members/${encodeURIComponent(memberId.trim())}`,
         { method: 'GET' }
       )
     } catch {

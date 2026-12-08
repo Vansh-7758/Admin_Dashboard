@@ -9,9 +9,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/toast'
 import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useSettings, useUpdateSettings } from '@/hooks/use-settings'
-import { Settings, Save, ShieldAlert } from 'lucide-react'
-import { useEffect } from 'react'
+import { Settings, Save, ShieldAlert, Building2, CheckCircle2, AlertCircle } from 'lucide-react'
+import { useEffect, useState, useCallback } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { registerGymSchema, type RegisterGymInput } from '@/lib/validators/gym'
 
 interface SettingsFormInput {
   gymName: string
@@ -21,12 +24,118 @@ interface SettingsFormInput {
   billingCurrency: string
 }
 
+interface GymRegistrationStatus {
+  isRegistered: boolean
+  gymId: string | null
+  registeredAt: string | null
+  profile?: Partial<RegisterGymInput>
+}
+
 export default function SettingsPage() {
   const { toast } = useToast()
   
   // Queries & Mutations
-  const { data: settings, isLoading } = useSettings()
+  const { data: settings, isLoading, refetch: refetchSettings } = useSettings()
   const updateSettingsMutation = useUpdateSettings()
+
+  const [regStatus, setRegStatus] = useState<GymRegistrationStatus | null>(null)
+  const [regLoading, setRegLoading] = useState(true)
+  const [regSubmitting, setRegSubmitting] = useState(false)
+  const [regError, setRegError] = useState<string | null>(null)
+
+  const regForm = useForm<RegisterGymInput>({
+    resolver: zodResolver(registerGymSchema),
+    defaultValues: {
+      name: '',
+      address: '',
+      phone: '',
+      email: '',
+      city: '',
+      state: '',
+      pincode: '',
+      logoUrl: '',
+    },
+  })
+
+  const fetchRegistrationStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/gym/register', { credentials: 'include' })
+      const json = await res.json()
+      if (res.ok && json.data) {
+        setRegStatus(json.data)
+      }
+    } catch {
+      // Non-fatal: status card will allow retry
+    } finally {
+      setRegLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      try {
+        const res = await fetch('/api/gym/register', { credentials: 'include' })
+        const json = await res.json()
+        if (active && res.ok && json.data) {
+          setRegStatus(json.data)
+        }
+      } catch {
+        // Non-fatal: status card will allow retry
+      } finally {
+        if (active) setRegLoading(false)
+      }
+    })()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // Pre-fill registration defaults from existing settings when unregistered
+  useEffect(() => {
+    if (settings && regStatus && !regStatus.isRegistered) {
+      regForm.reset({
+        name: settings.gymName || '',
+        address: settings.gymAddress || '',
+        phone: settings.gymPhone || '',
+        email: '',
+        city: '',
+        state: '',
+        pincode: '',
+        logoUrl: '',
+      })
+    }
+  }, [settings, regStatus, regForm])
+
+  const onRegisterSubmit = async (data: RegisterGymInput) => {
+    if (regStatus?.isRegistered) return
+    setRegError(null)
+    setRegSubmitting(true)
+    try {
+      const res = await fetch('/api/gym/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        const msg = json.message || 'Failed to register gym'
+        setRegError(msg)
+        toast({ title: 'Registration Failed', description: msg, variant: 'error' })
+        return
+      }
+      toast({ title: 'Success', description: 'Gym registered with Vyayamai shared platform', variant: 'success' })
+      await fetchRegistrationStatus()
+      await refetchSettings()
+    } catch {
+      const msg = 'Unable to reach registration endpoint. Please try again.'
+      setRegError(msg)
+      toast({ title: 'Error', description: msg, variant: 'error' })
+    } finally {
+      setRegSubmitting(false)
+    }
+  }
 
   const {
     register,
@@ -78,7 +187,149 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 max-w-3xl">
+        <div className="space-y-6 max-w-3xl">
+          {/* Shared Platform Gym Registration */}
+          <Card className="glass-card">
+            <CardHeader className="flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Building2 className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-semibold">Shared Platform Registration</CardTitle>
+                  <CardDescription>One-time registration connecting this gym deployment to Vyayamai</CardDescription>
+                </div>
+              </div>
+              {regLoading ? (
+                <Skeleton className="h-6 w-24" />
+              ) : regStatus?.isRegistered ? (
+                <Badge variant="success">Registered</Badge>
+              ) : (
+                <Badge variant="warning">Not Registered</Badge>
+              )}
+            </CardHeader>
+            <CardContent>
+              {regLoading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-2/3" />
+                </div>
+              ) : regStatus?.isRegistered ? (
+                <div className="flex items-start gap-3 p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1 text-sm">
+                    <p className="font-semibold text-foreground">Gym is connected to the Vyayamai shared platform</p>
+                    <p className="text-xs text-muted-foreground">
+                      Permanent Gym ID: <span className="font-mono text-foreground">{regStatus.gymId}</span>
+                    </p>
+                    {regStatus.registeredAt && (
+                      <p className="text-xs text-muted-foreground">
+                        Registered on {new Date(regStatus.registeredAt).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={regForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
+                  {regError && (
+                    <div className="flex items-start gap-2.5 p-3 rounded-lg border border-destructive/40 bg-destructive/10 text-xs text-destructive">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>{regError}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="reg-name">Gym Name *</Label>
+                      <Input
+                        id="reg-name"
+                        placeholder="Vyayam AI Studio"
+                        error={regForm.formState.errors.name?.message}
+                        {...regForm.register('name')}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="reg-email">Gym Email</Label>
+                      <Input
+                        id="reg-email"
+                        type="email"
+                        placeholder="contact@gym.com"
+                        error={regForm.formState.errors.email?.message}
+                        {...regForm.register('email')}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="reg-phone">Contact Phone</Label>
+                      <Input
+                        id="reg-phone"
+                        placeholder="+91 98765 43210"
+                        error={regForm.formState.errors.phone?.message}
+                        {...regForm.register('phone')}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="reg-logo">Logo URL</Label>
+                      <Input
+                        id="reg-logo"
+                        placeholder="https://example.com/logo.png"
+                        error={regForm.formState.errors.logoUrl?.message}
+                        {...regForm.register('logoUrl')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="reg-address">Address</Label>
+                    <Textarea
+                      id="reg-address"
+                      className="h-20"
+                      placeholder="Street, locality, landmark"
+                      error={regForm.formState.errors.address?.message}
+                      {...regForm.register('address')}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="reg-city">City</Label>
+                      <Input
+                        id="reg-city"
+                        placeholder="Mumbai"
+                        error={regForm.formState.errors.city?.message}
+                        {...regForm.register('city')}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="reg-state">State</Label>
+                      <Input
+                        id="reg-state"
+                        placeholder="Maharashtra"
+                        error={regForm.formState.errors.state?.message}
+                        {...regForm.register('state')}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="reg-pincode">Pincode</Label>
+                      <Input
+                        id="reg-pincode"
+                        placeholder="400001"
+                        error={regForm.formState.errors.pincode?.message}
+                        {...regForm.register('pincode')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <Button type="submit" isLoading={regSubmitting} disabled={regSubmitting}>
+                      <Building2 className="mr-2 h-4 w-4" /> Register Gym
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           {/* Gym Information */}
           <Card className="glass-card">
             <CardHeader>
@@ -167,6 +418,7 @@ export default function SettingsPage() {
             </Button>
           </div>
         </form>
+        </div>
       )}
     </div>
   )
