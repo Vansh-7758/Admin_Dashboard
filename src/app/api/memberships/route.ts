@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
 import { requireAdmin } from '@/lib/auth'
+import { sharedAppApi } from '@/lib/shared-api'
 import { createMembershipSchema } from '@/lib/validators/membership'
 import { successResponse, errorResponse, paginatedResponse } from '@/lib/api-response'
 import { parsePaginationParams, paginationArgs } from '@/lib/utils'
@@ -9,6 +10,54 @@ export async function GET(request: NextRequest) {
   try {
     const session = await requireAdmin(request.headers.get('authorization'))
     if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+
+    // Best-effort sync of active memberships from Shared backend for recruited clients
+    // that don't yet have an active local membership projection.
+    try {
+      const clientsWithoutLocalActive = await prisma.user.findMany({
+        where: {
+          role: 'CLIENT',
+          isDeleted: false,
+          memberId: { not: null },
+          memberships: {
+            none: { status: 'ACTIVE', isDeleted: false },
+          },
+        },
+        take: 10,
+        select: { id: true, memberId: true },
+      })
+
+      if (clientsWithoutLocalActive.length > 0) {
+        await Promise.allSettled(
+          clientsWithoutLocalActive.map(async (c) => {
+            if (!c.memberId) return
+            const profile = await sharedAppApi.getMemberProfile(c.memberId)
+            if (profile?.activeMembership?.status === 'ACTIVE') {
+              const startDate = profile.activeMembership.startDate
+                ? new Date(profile.activeMembership.startDate)
+                : new Date()
+              const endDate = profile.activeMembership.endDate
+                ? new Date(profile.activeMembership.endDate)
+                : new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000)
+
+              await prisma.membership.create({
+                data: {
+                  clientId: c.id,
+                  planName: profile.activeMembership.planName || 'Membership Plan',
+                  amount: profile.activeMembership.amount ?? 0,
+                  startDate,
+                  endDate,
+                  status: 'ACTIVE',
+                  notes: 'Synced from Shared Vyayamai platform',
+                },
+              })
+            }
+          })
+        )
+      }
+    } catch {
+      // Non-fatal: continue serving local memberships
+    }
 
     const { page, pageSize, search, sortBy, sortOrder } = parsePaginationParams(request.nextUrl.searchParams)
     const status = request.nextUrl.searchParams.get('status') || undefined
