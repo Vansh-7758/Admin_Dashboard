@@ -9,7 +9,7 @@ export function useTrainers(params?: PaginationParams) {
   return useQuery({
     queryKey: queryKeys.trainers.list(params as Record<string, unknown>),
     queryFn: () => trainersService.getAll(params),
-    staleTime: 2 * 60 * 1000,
+    staleTime: 30 * 1000,
   })
 }
 
@@ -27,6 +27,8 @@ export function useCreateTrainer() {
     mutationFn: (data: CreateTrainerInput) => trainersService.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trainers.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.allocations.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats })
     },
   })
 }
@@ -39,6 +41,8 @@ export function useUpdateTrainer() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trainers.all })
       queryClient.invalidateQueries({ queryKey: queryKeys.trainers.detail(variables.id) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.allocations.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats })
     },
   })
 }
@@ -49,6 +53,8 @@ export function useDeleteTrainer() {
     mutationFn: (id: string) => trainersService.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trainers.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.allocations.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats })
     },
   })
 }

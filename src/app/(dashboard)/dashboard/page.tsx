@@ -96,10 +96,12 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <h3 className="text-3xl font-extrabold text-foreground tracking-tight font-mono">1,240</h3>
+            <h3 className="text-3xl font-extrabold text-foreground tracking-tight font-mono">
+              {statsLoading ? '...' : (stats?.totalMembers ?? 0)}
+            </h3>
             <p className="text-xs text-emerald-500 font-semibold mt-1 flex items-center gap-1">
               <TrendingUp className="h-3 w-3" />
-              <span>+4% vs last mo.</span>
+              <span>{stats?.newMembersThisMonth ?? 0} new this month</span>
             </p>
           </div>
         </div>
@@ -113,10 +115,12 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <h3 className="text-3xl font-extrabold text-foreground tracking-tight font-mono">1,150</h3>
+            <h3 className="text-3xl font-extrabold text-foreground tracking-tight font-mono">
+              {statsLoading ? '...' : (stats?.activeMemberships ?? 0)}
+            </h3>
             <p className="text-xs text-primary font-semibold mt-1 flex items-center gap-1">
               <Activity className="h-3 w-3" />
-              <span>92.7% retention rate</span>
+              <span>{stats?.upcomingRenewals ?? 0} upcoming renewals</span>
             </p>
           </div>
         </div>
@@ -130,10 +134,12 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <h3 className="text-3xl font-extrabold text-foreground tracking-tight font-mono">₹42.5k</h3>
+            <h3 className="text-3xl font-extrabold text-foreground tracking-tight font-mono">
+              {statsLoading ? '...' : formatCurrency(stats?.monthlyRevenue ?? 0)}
+            </h3>
             <p className="text-xs text-emerald-500 font-semibold mt-1 flex items-center gap-1">
               <TrendingUp className="h-3 w-3" />
-              <span>+8% from targets</span>
+              <span>Last 30 days</span>
             </p>
           </div>
         </div>
@@ -147,10 +153,12 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <h3 className="text-3xl font-extrabold text-foreground tracking-tight font-mono">+12%</h3>
+            <h3 className="text-3xl font-extrabold text-foreground tracking-tight font-mono">
+              {statsLoading ? '...' : (stats?.totalTrainers ?? 0)}
+            </h3>
             <p className="text-xs text-primary font-semibold mt-1 flex items-center gap-1">
               <Plus className="h-3 w-3" />
-              <span>+148 new signups</span>
+              <span>+{stats?.newMembersThisMonth ?? 0} new signups</span>
             </p>
           </div>
         </div>

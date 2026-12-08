@@ -9,7 +9,7 @@ export function useMembers(params?: PaginationParams) {
   return useQuery({
     queryKey: queryKeys.members.list(params as Record<string, unknown>),
     queryFn: () => membersService.getAll(params),
-    staleTime: 2 * 60 * 1000,
+    staleTime: 30 * 1000,
   })
 }
 
@@ -28,6 +28,10 @@ export function useCreateMember() {
     mutationFn: (data: CreateMemberInput) => membersService.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.members.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.memberships.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.allocations.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats })
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.membershipGrowth })
     },
   })
 }
@@ -40,6 +44,9 @@ export function useUpdateMember() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.members.all })
       queryClient.invalidateQueries({ queryKey: queryKeys.members.detail(variables.id) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.memberships.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.allocations.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats })
     },
   })
 }
@@ -50,6 +57,9 @@ export function useDeleteMember() {
     mutationFn: (id: string) => membersService.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.members.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.memberships.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.allocations.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats })
     },
   })
 }
