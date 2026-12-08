@@ -456,16 +456,37 @@ export const sharedAppApi = {
     expectedRole: 'TRAINER' | 'CLIENT'
   ): Promise<SharedMemberProfile> {
     const { gymId: localGymId } = await getIntegrationConfig()
-    const rawResponse = await callSharedApi<Record<string, unknown>>(
-      '/api/integration/gym/recruit',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          memberId: memberId.trim(),
-          expectedRole,
-        }),
+    let rawResponse: Record<string, unknown>
+    try {
+      rawResponse = await callSharedApi<Record<string, unknown>>(
+        '/api/integration/gym/recruit',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            memberId: memberId.trim(),
+            expectedRole,
+          }),
+        }
+      )
+    } catch (err) {
+      // If already associated with THIS gym on the shared backend but missing locally,
+      // fetch their profile so the Owner Dashboard can sync them into local users.
+      if (err instanceof SharedApiError && err.statusCode === 409) {
+        const existingProfile = await this.getMemberProfile(memberId.trim())
+        if (
+          existingProfile &&
+          (!localGymId ||
+            !existingProfile.associatedGymId ||
+            existingProfile.associatedGymId === localGymId)
+        ) {
+          rawResponse = existingProfile as unknown as Record<string, unknown>
+        } else {
+          throw err
+        }
+      } else {
+        throw err
       }
-    )
+    }
 
     const profile = unwrapMemberProfile(rawResponse, memberId.trim())
 
@@ -558,15 +579,37 @@ export const sharedAppApi = {
       'payment'
     )
 
-    const list = Array.isArray(rawResponse)
-      ? rawResponse
-      : Array.isArray((rawResponse as Record<string, unknown>)?.requests)
-        ? ((rawResponse as Record<string, unknown>).requests as unknown[])
-        : Array.isArray((rawResponse as Record<string, unknown>)?.paymentRequests)
-          ? ((rawResponse as Record<string, unknown>).paymentRequests as unknown[])
-          : Array.isArray((rawResponse as Record<string, unknown>)?.items)
-            ? ((rawResponse as Record<string, unknown>).items as unknown[])
-            : []
+    let list: unknown[] = []
+    if (Array.isArray(rawResponse)) {
+      list = rawResponse
+    } else if (rawResponse && typeof rawResponse === 'object') {
+      const obj = rawResponse as Record<string, unknown>
+      const knownKeys = [
+        'requests',
+        'paymentRequests',
+        'payment_requests',
+        'payments',
+        'pendingPayments',
+        'pending_payments',
+        'items',
+        'results',
+        'rows',
+      ]
+      const matchedKey = knownKeys.find((k) => Array.isArray(obj[k]))
+      if (matchedKey) {
+        list = obj[matchedKey] as unknown[]
+      } else {
+        const anyArray = Object.values(obj).find((v) => Array.isArray(v))
+        if (Array.isArray(anyArray)) {
+          list = anyArray
+        } else {
+          console.warn(
+            'Unexpected /api/integration/payments/pending response keys:',
+            Object.keys(obj)
+          )
+        }
+      }
+    }
 
     return list.map((item) => normalizePaymentRequest(item as Record<string, unknown>))
   },

@@ -81,9 +81,14 @@ export default function AllocationsPage() {
   const clients = clientsRes?.data || []
   const trainers = trainersRes?.data || []
 
-  // Filter out clients who already have an active allocation, so we only show unassigned or assignable clients in the selection list
+  // Only clients with an active membership can be allocated a trainer
+  const eligibleClients = clients.filter(
+    (c: any) => c.memberships?.[0]?.status === 'ACTIVE'
+  )
   const activeAllocatedClientIds = allocations?.map((a: any) => a.clientId) || []
-  const unassignedClients = clients.filter(c => !activeAllocatedClientIds.includes(c.id))
+  const unassignedClients = eligibleClients.filter(
+    (c) => !activeAllocatedClientIds.includes(c.id)
+  )
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -181,21 +186,22 @@ export default function AllocationsPage() {
                       className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none"
                     >
                       <option value="">-- Choose Member --</option>
-                      {/* Show unallocated clients first, then allocated ones */}
-                      <optgroup label="Unassigned Members">
-                        {unassignedClients.map((c: any) => {
-                          const hasPlan = c.memberships?.[0]?.status === 'ACTIVE'
-                          return (
-                            <option key={c.id} value={c.id}>
-                              {c.name} {hasPlan ? '(Active Plan)' : '(Requires Active Membership)'}
-                            </option>
-                          )
-                        })}
+                      {/* Show only eligible clients (with active membership) */}
+                      <optgroup label="Unassigned Members (Active Plan)">
+                        {unassignedClients.map((c: any) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
                       </optgroup>
                       <optgroup label="Reassign (Already Assigned)">
-                        {clients.filter(c => activeAllocatedClientIds.includes(c.id)).map((c) => (
-                          <option key={c.id} value={c.id}>{c.name} (Active)</option>
-                        ))}
+                        {eligibleClients
+                          .filter((c) => activeAllocatedClientIds.includes(c.id))
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name} (Active)
+                            </option>
+                          ))}
                       </optgroup>
                     </select>
                   )}
