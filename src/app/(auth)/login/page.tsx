@@ -94,8 +94,8 @@ export default function LoginPage() {
         {/* Branding */}
         <div className="relative z-10">
           <div className="flex items-center gap-2">
-            <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30">
-              <Dumbbell className="text-white h-5 w-5" />
+            <div className="w-10 h-10 rounded-xl overflow-hidden border border-white/30 shrink-0">
+              <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
             </div>
             <span className="font-display text-xl font-bold text-white tracking-tight">Vyayam AI</span>
           </div>
@@ -158,8 +158,8 @@ export default function LoginPage() {
         <div className="w-full max-w-md space-y-8 flex flex-col items-center">
           {/* Logo on mobile */}
           <div className="md:hidden flex items-center gap-2 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center">
-              <Dumbbell className="text-white h-5 w-5" />
+            <div className="w-10 h-10 rounded-xl overflow-hidden border border-primary/20 shrink-0">
+              <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
             </div>
             <span className="font-display text-xl font-bold text-primary tracking-tight">Vyayam AI</span>
           </div>

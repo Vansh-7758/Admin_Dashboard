@@ -97,8 +97,8 @@ export function TopNavbar() {
       <header className="flex h-16 items-center justify-between px-4 md:px-8 border-b border-border/40">
         {/* Left: Brand/Logo */}
         <Link href="/dashboard" className="flex items-center gap-3 transform hover:scale-[1.02] transition-all">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-secondary shadow-lg shadow-primary/10 border border-primary/20">
-            <Dumbbell className="h-5 w-5 text-primary-foreground" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl overflow-hidden shadow-lg shadow-primary/10 border border-primary/20 shrink-0">
+            <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
           </div>
           <div className="flex flex-col">
             <span className="text-lg font-extrabold tracking-tight text-primary leading-none">Vyayam AI</span>

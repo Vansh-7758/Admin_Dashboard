@@ -65,15 +65,15 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       <div className="flex h-16 items-center justify-between border-b border-border px-4">
         {!collapsed && (
           <Link href="/dashboard" className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-              <Dumbbell className="h-4 w-4 text-primary-foreground" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden border border-primary/20 shrink-0">
+              <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
             </div>
             <span className="text-lg font-bold gradient-text">Vyayam AI</span>
           </Link>
         )}
         {collapsed && (
-          <Link href="/dashboard" className="mx-auto flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-            <Dumbbell className="h-4 w-4 text-primary-foreground" />
+          <Link href="/dashboard" className="mx-auto flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden border border-primary/20 shrink-0">
+            <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
           </Link>
         )}
       </div>
