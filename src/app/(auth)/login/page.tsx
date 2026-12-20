@@ -2,8 +2,10 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { queryKeys } from '@/lib/query-keys'
 import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from '@/lib/validators/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,6 +16,7 @@ import { useToast } from '@/components/ui/toast'
 
 export default function LoginPage() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const { toast } = useToast()
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [showPassword, setShowPassword] = useState(false)
@@ -49,6 +52,10 @@ export default function LoginPage() {
         return
       }
 
+      queryClient.clear()
+      if (result?.data?.user) {
+        queryClient.setQueryData(queryKeys.auth.session, result.data.user)
+      }
       toast({ title: 'Welcome back!', description: 'Redirecting to dashboard...', variant: 'success' })
       router.push('/dashboard')
     } catch {
@@ -74,6 +81,10 @@ export default function LoginPage() {
         return
       }
 
+      queryClient.clear()
+      if (result?.data?.user) {
+        queryClient.setQueryData(queryKeys.auth.session, result.data.user)
+      }
       toast({ title: 'Account Created!', description: 'Redirecting to dashboard...', variant: 'success' })
       router.push('/dashboard')
     } catch {

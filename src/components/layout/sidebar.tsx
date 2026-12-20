@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { NAV_ITEMS } from '@/lib/constants'
 import {
@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
+import { useSession, useLogout } from '@/hooks/use-auth'
 
 // Map icon names from constants to Lucide components
 const iconMap: Record<string, LucideIcon> = {
@@ -46,12 +47,15 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname()
-  const router = useRouter()
+  const { data: user } = useSession()
+  const logoutMutation = useLogout()
   const [hoveredItem, setHoveredItem] = useState<string | null>(null)
 
-  const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
-    router.push('/login')
+  const displayName = user?.name?.trim() || 'Admin'
+  const firstLetter = displayName.charAt(0).toUpperCase()
+
+  const handleLogout = () => {
+    logoutMutation.mutate()
   }
 
   return (
@@ -143,11 +147,11 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       {/* User section */}
       <div className="border-t border-border p-3">
         <div className={cn('flex items-center gap-3', collapsed && 'justify-center')}>
-          <Avatar fallback="Admin" size="sm" />
+          <Avatar src={user?.avatarUrl} alt={displayName} fallback={firstLetter} size="sm" />
           {!collapsed && (
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground truncate">Admin</p>
-              <p className="text-xs text-muted-foreground truncate">admin@gymadmin.com</p>
+              <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
+              <p className="text-xs text-muted-foreground truncate">{user?.email || ''}</p>
             </div>
           )}
           {!collapsed && (

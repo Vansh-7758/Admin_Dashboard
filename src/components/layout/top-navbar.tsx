@@ -2,11 +2,12 @@
 
 import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { useTheme } from 'next-themes'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { useSession, useLogout } from '@/hooks/use-auth'
 import {
   Bell,
   Search,
@@ -28,9 +29,13 @@ import {
 
 export function TopNavbar() {
   const pathname = usePathname()
-  const router = useRouter()
   const { theme, setTheme } = useTheme()
+  const { data: user } = useSession()
+  const logoutMutation = useLogout()
   const [mounted, setMounted] = useState(false)
+
+  const displayName = user?.name?.trim() || 'Admin'
+  const firstLetter = displayName.charAt(0).toUpperCase()
 
   useEffect(() => {
     setMounted(true)
@@ -69,9 +74,9 @@ export function TopNavbar() {
     setSearchOpen(false)
   }, [pathname])
 
-  const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
-    router.push('/login')
+  const handleLogout = () => {
+    setProfileOpen(false)
+    logoutMutation.mutate()
   }
 
   // Navigation Items
@@ -164,14 +169,20 @@ export function TopNavbar() {
               onClick={() => setProfileOpen(!profileOpen)}
               className="flex items-center gap-1.5 focus:outline-none cursor-pointer group"
             >
-              <Avatar fallback="A" size="sm" className="ring-2 ring-primary/20 group-hover:ring-primary/45 transition-all" />
+              <Avatar
+                src={user?.avatarUrl}
+                alt={displayName}
+                fallback={firstLetter}
+                size="sm"
+                className="ring-2 ring-primary/20 group-hover:ring-primary/45 transition-all"
+              />
               <ChevronDown className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors hidden sm:block" />
             </button>
             {profileOpen && (
               <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-card p-1.5 shadow-xl animate-slide-down">
                 <div className="px-3 py-2 border-b border-border/40 mb-1">
-                  <p className="text-sm font-semibold text-foreground">Super Admin</p>
-                  <p className="text-xs text-muted-foreground truncate">admin@gymadmin.com</p>
+                  <p className="text-sm font-semibold text-foreground truncate">{displayName}</p>
+                  <p className="text-xs text-muted-foreground truncate">{user?.email || ''}</p>
                 </div>
                 <Link href="/settings" onClick={() => setProfileOpen(false)}>
                   <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-muted/50 cursor-pointer">

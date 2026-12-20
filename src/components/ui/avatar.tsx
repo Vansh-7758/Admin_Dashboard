@@ -28,6 +28,9 @@ interface AvatarProps
 
 function Avatar({ className, size, src, alt, fallback, ...props }: AvatarProps) {
   const [imgError, setImgError] = React.useState(false)
+  React.useEffect(() => {
+    setImgError(false)
+  }, [src])
   const initials = fallback ? getInitials(fallback) : '?'
 
   return (
