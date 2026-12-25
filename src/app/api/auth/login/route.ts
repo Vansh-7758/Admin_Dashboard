@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { comparePassword, signToken, COOKIE_NAME } from '@/lib/auth'
+import { comparePassword, signToken, COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from '@/lib/auth'
 import { loginSchema } from '@/lib/validators/auth'
 import { errorResponse } from '@/lib/api-response'
 import { Role } from '@/types'
@@ -22,11 +22,12 @@ export async function POST(request: NextRequest) {
     }
 
     const { email, password } = parsed.data
-    console.log('[Login API] Input email:', email)
+    const normalizedEmail = email.trim().toLowerCase()
+    console.log('[Login API] Input email:', normalizedEmail)
 
-    // Find user
+    // Find user (case-insensitive via lowercase normalization for mobile keyboards)
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
     })
     console.log('[Login API] User found:', user ? { id: user.id, email: user.email, role: user.role, isDeleted: (user as any).isDeleted } : 'null')
 
@@ -72,12 +73,12 @@ export async function POST(request: NextRequest) {
       { status: 200 }
     )
 
-    // Set HTTP-only cookie
+    // Set HTTP-only cookie (30-day persistent session)
     response.cookies.set(COOKIE_NAME, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 60 * 60 * 24, // 24 hours
+      maxAge: SESSION_MAX_AGE_SECONDS,
       path: '/',
     })
 

@@ -20,24 +20,6 @@ export async function GET(request: NextRequest) {
       return errorResponse('Invalid report type. Must be members, memberships, or revenue.', 422)
     }
 
-    // Dispatch notification to Express Backend (Port 5000) & Python FastAPI (Port 8000)
-    try {
-      fetch('http://localhost:5000/api/express/webhooks/payment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          event: 'report.generated',
-          payload: { reportType: type, requestedBy: session.email }
-        })
-      }).catch(err => console.log('Express webhook error:', err.message))
-
-      fetch('http://localhost:8000/api/v1/ai/member/health-risk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ age: 30, bmi: 24.5, systolic_bp: 120, diastolic_bp: 80 })
-      }).catch(err => console.log('Python AI service notification error:', err.message))
-    } catch (e) {}
-
     // 1. Fetch relevant data based on type
     let data: any[] = []
     let filename = `report_${type}_${Date.now()}`

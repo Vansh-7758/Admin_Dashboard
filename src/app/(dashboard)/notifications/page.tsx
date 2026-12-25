@@ -213,7 +213,7 @@ export default function NotificationsPage() {
                 <div className="divide-y divide-border">
                   {notifications.map((n: any) => (
                     <div key={n.id} className="p-4 space-y-3">
-                      <div className="flex items-center justify-between gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                         <div className="flex items-center gap-2">
                           {typeBadge(n.type)}
                           <h4 className="text-sm font-semibold text-foreground">{n.title}</h4>
@@ -223,7 +223,7 @@ export default function NotificationsPage() {
                       <p className="text-xs text-muted-foreground leading-relaxed pl-1 whitespace-pre-line">
                         {n.message}
                       </p>
-                      <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1 border-t border-border/40">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted-foreground pt-1 border-t border-border/40">
                         <span>Sent By: <strong>{n.sentBy?.name || 'Admin'}</strong></span>
                         <div className="flex items-center gap-1.5">
                           <Info className="h-3 w-3" />
@@ -243,7 +243,7 @@ export default function NotificationsPage() {
 
               {/* Pagination */}
               {totalPages > 1 && (
-                <div className="flex items-center justify-between px-6 py-4 border-t border-border">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 md:px-6 md:py-4 border-t border-border">
                   <span className="text-xs text-muted-foreground">
                     Showing {Math.min((page - 1) * pageSize + 1, total)} to {Math.min(page * pageSize, total)} of {total} logs
                   </span>

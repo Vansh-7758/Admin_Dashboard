@@ -278,13 +278,13 @@ export default function MembersPage() {
             const healthTextColor = healthScore >= 80 ? 'text-primary' : healthScore >= 60 ? 'text-secondary' : 'text-destructive'
 
             return (
-              <div key={member.id} className="glass-card rounded-xl p-6 flex flex-col gap-4 animate-fade-in">
-                <div className="flex justify-between items-start">
-                  <div className="flex gap-4">
-                    <Avatar fallback={member.name} size="md" src={member.avatarUrl} className="ring-2 ring-primary/10" />
-                    <div>
-                      <h3 className="text-base font-bold text-foreground leading-tight">{member.name}</h3>
-                      <p className="text-xs text-muted-foreground truncate max-w-[150px]">{member.email}</p>
+              <div key={member.id} className="glass-card rounded-xl p-4 md:p-6 flex flex-col gap-4 animate-fade-in">
+                <div className="flex justify-between items-start gap-2">
+                  <div className="flex gap-3 md:gap-4 min-w-0 flex-1">
+                    <Avatar fallback={member.name} size="md" src={member.avatarUrl} className="ring-2 ring-primary/10 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-bold text-foreground leading-tight truncate">{member.name}</h3>
+                      <p className="text-xs text-muted-foreground truncate max-w-full md:max-w-[150px]">{member.email}</p>
                       <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                         <span className={cn(
                           "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider",
@@ -300,7 +300,7 @@ export default function MembersPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     <Button variant="ghost" size="icon" onClick={() => handleEditClick(member)} title="Edit" className="h-8 w-8 rounded-full hover:bg-primary/10">
                       <Edit2 className="h-4 w-4 text-primary" />
                     </Button>
@@ -341,7 +341,7 @@ export default function MembersPage() {
 
       {/* Pagination */}
       {!isLoading && totalPages > 1 && (
-        <div className="flex items-center justify-between px-6 py-4 border border-border/40 bg-card/40 backdrop-blur-md rounded-xl">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 md:px-6 md:py-4 border border-border/40 bg-card/40 backdrop-blur-md rounded-xl">
           <span className="text-xs text-muted-foreground">
             Showing {Math.min((page - 1) * pageSize + 1, total)} to {Math.min(page * pageSize, total)} of {total} members
           </span>
@@ -359,7 +359,7 @@ export default function MembersPage() {
       {/* Floating Action Button */}
       <button
         onClick={() => setIsAddOpen(true)}
-        className="fixed bottom-6 right-6 w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-lg hover:shadow-primary/25 flex items-center justify-center hover:scale-105 active:scale-95 transition-all z-40 cursor-pointer border-none"
+        className="fixed bottom-5 right-4 md:bottom-6 md:right-6 w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-lg hover:shadow-primary/25 flex items-center justify-center hover:scale-105 active:scale-95 transition-all z-40 cursor-pointer border-none"
         title="Add New Member"
       >
         <UserPlus className="h-6 w-6" />

@@ -149,11 +149,13 @@ export default function MemberDetailsPage() {
 
   return (
     <div className="animate-fade-in space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" onClick={() => router.push('/members')}>
+      <div className="flex items-start sm:items-center gap-3 md:gap-4 min-w-0">
+        <Button variant="outline" size="icon" onClick={() => router.push('/members')} className="shrink-0">
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <PageHeader title={member.name} description="Member profile dashboard" />
+        <div className="min-w-0 flex-1">
+          <PageHeader title={member.name} description="Member profile dashboard" />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -205,11 +207,11 @@ export default function MemberDetailsPage() {
         {/* Detail Tabs */}
         <div className="lg:col-span-2 space-y-6">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-4 bg-muted/50 p-1 rounded-xl">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="metrics">Health Metrics</TabsTrigger>
-              <TabsTrigger value="nutrition">Nutrition Logs</TabsTrigger>
-              <TabsTrigger value="memberships">Membership History</TabsTrigger>
+            <TabsList className="flex overflow-x-auto scrollbar-none sm:grid w-full sm:grid-cols-4 bg-muted/50 p-1 rounded-xl gap-1 sm:gap-0">
+              <TabsTrigger value="overview" className="shrink-0 whitespace-nowrap">Overview</TabsTrigger>
+              <TabsTrigger value="metrics" className="shrink-0 whitespace-nowrap">Health Metrics</TabsTrigger>
+              <TabsTrigger value="nutrition" className="shrink-0 whitespace-nowrap">Nutrition Logs</TabsTrigger>
+              <TabsTrigger value="memberships" className="shrink-0 whitespace-nowrap">Membership History</TabsTrigger>
             </TabsList>
 
             {/* Overview Tab */}
@@ -278,7 +280,7 @@ export default function MemberDetailsPage() {
             {/* Health Metrics Tab */}
             <TabsContent value="metrics" className="mt-6 space-y-6">
               <Card className="glass-card">
-                <CardHeader className="flex flex-row items-center justify-between pb-4">
+                <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4">
                   <div>
                     <CardTitle className="text-sm font-semibold">Weight & BMI History</CardTitle>
                     <CardDescription>Track fitness progress markers over time</CardDescription>

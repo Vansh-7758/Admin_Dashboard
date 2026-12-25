@@ -11,12 +11,17 @@ export interface CashPaymentRequest {
   clientName: string
   clientMemberId: string
   gymId?: string | null
+  planId?: string | null
   planName: string
+  planTier?: string | null
   duration: string
+  durationMonths?: number | null
   trainerOption: string
+  includesTrainer?: boolean
   amount: number
   paymentMethod: string
   status: PaymentRequestStatus
+  notes?: string | null
   createdAt: string
   rejectionReason?: string | null
 }

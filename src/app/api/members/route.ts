@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma'
 import { requireAdmin } from '@/lib/auth'
 import { recruitMemberSchema } from '@/lib/validators/member'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
+import { resolveActiveGymId } from '@/lib/gym-credentials'
+import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse, paginatedResponse } from '@/lib/api-response'
 import { parsePaginationParams, paginationArgs } from '@/lib/utils'
 
@@ -92,19 +94,28 @@ export async function POST(request: NextRequest) {
       return errorResponse('This client is already recruited in your gym.', 409)
     }
 
+    const admin = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { gymId: true },
+    })
+    const activeGymId = await resolveActiveGymId(admin?.gymId)
+
     // Validate & associate via authoritative shared Trainer/Client backend
-    const profile = await sharedAppApi.recruitMember(memberId, 'CLIENT')
+    const profile = await sharedAppApi.recruitMember(memberId, 'CLIENT', session.userId)
 
     // Associate or re-activate local gym projection without creating an active/paid membership
     const existingRecord = await prisma.user.findFirst({
       where: { OR: [{ memberId: profile.memberId }, { email: profile.email }] },
     })
 
+    const resolvedGymId = profile.associatedGymId || activeGymId
+
     const member = existingRecord
       ? await prisma.user.update({
           where: { id: existingRecord.id },
           data: {
             memberId: profile.memberId,
+            gymId: resolvedGymId,
             name: profile.name,
             email: profile.email,
             phone: profile.phone ?? null,
@@ -121,7 +132,7 @@ export async function POST(request: NextRequest) {
             ...(existingRecord.isDeleted && { createdAt: new Date() }),
           },
           select: {
-            id: true, memberId: true, name: true, email: true, phone: true, gender: true,
+            id: true, memberId: true, gymId: true, name: true, email: true, phone: true, gender: true,
             dateOfBirth: true, role: true, heightCm: true, weightKg: true,
             status: true, createdAt: true,
           },
@@ -129,6 +140,7 @@ export async function POST(request: NextRequest) {
       : await prisma.user.create({
           data: {
             memberId: profile.memberId,
+            gymId: resolvedGymId,
             name: profile.name,
             email: profile.email,
             passwordHash: '!SHARED_AUTH_MANAGED!',
@@ -143,11 +155,21 @@ export async function POST(request: NextRequest) {
             status: 'ACTIVE',
           },
           select: {
-            id: true, memberId: true, name: true, email: true, phone: true, gender: true,
+            id: true, memberId: true, gymId: true, name: true, email: true, phone: true, gender: true,
             dateOfBirth: true, role: true, heightCm: true, weightKg: true,
             status: true, createdAt: true,
           },
         })
+
+    await recordAdminAuditLog({
+      adminId: session.userId,
+      gymId: resolvedGymId,
+      action: 'MEMBER_RECRUITED',
+      entityType: 'user',
+      entityId: member.id,
+      details: { memberId: profile.memberId, email: profile.email },
+      ipAddress: getRequestIp(request.headers),
+    })
 
     // Sync active membership if returned by the Shared backend
     if (profile.activeMembership?.status === 'ACTIVE') {

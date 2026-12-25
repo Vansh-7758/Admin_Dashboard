@@ -272,7 +272,7 @@ export default function HealthMetricsPage() {
             </span>
           </div>
 
-          <div className="relative w-64 h-64 flex items-center justify-center mt-4">
+          <div className="relative w-56 h-56 sm:w-64 sm:h-64 scale-90 sm:scale-100 flex items-center justify-center mt-4">
             {/* Steps Ring (Emerald) */}
             <svg className="absolute w-full h-full">
               <circle className="opacity-10" cx="50%" cy="50%" fill="transparent" r="90" stroke="#10b981" strokeWidth="18" />
@@ -410,7 +410,8 @@ export default function HealthMetricsPage() {
         </div>
 
         {barMetrics.length > 0 ? (
-          <div className="flex items-end justify-between h-48 gap-4 px-2 mt-6">
+          <div className="overflow-x-auto">
+            <div className="flex items-end justify-between h-48 gap-2 sm:gap-4 px-1 sm:px-2 mt-6 min-w-[260px]">
             {barMetrics.map((m, idx) => {
               const dateStr = formatDate(m.recordedAt).split(',')[0]
               const pct = 40 + ((m.weightKg - minWeight) / weightDiff) * 55
@@ -436,6 +437,7 @@ export default function HealthMetricsPage() {
                 </div>
               )
             })}
+            </div>
           </div>
         ) : (
           <div className="h-40 flex items-center justify-center border border-dashed border-border/40 rounded-xl text-xs text-muted-foreground">
@@ -502,7 +504,7 @@ export default function HealthMetricsPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="metric-weight">Weight (kg) <span className="text-destructive">*</span></Label>
                 <Input

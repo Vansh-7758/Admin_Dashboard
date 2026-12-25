@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { hashPassword, signToken, COOKIE_NAME } from '@/lib/auth'
+import { hashPassword, signToken, COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from '@/lib/auth'
+import { resolveActiveGymId } from '@/lib/gym-credentials'
 import { registerSchema } from '@/lib/validators/auth'
 import { errorResponse } from '@/lib/api-response'
 import { Role } from '@/types'
@@ -26,11 +27,12 @@ export async function POST(request: NextRequest) {
 
     const { name, email, password } = parsed.data
 
-    const existing = await prisma.user.findUnique({ where: { email } })
+    const existing = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } })
     if (existing) {
       return errorResponse('An account with this email already exists', 409)
     }
 
+    const activeGymId = await resolveActiveGymId()
     const passwordHash = await hashPassword(password)
     const user = await prisma.user.create({
       data: {
@@ -38,6 +40,7 @@ export async function POST(request: NextRequest) {
         email: email.trim().toLowerCase(),
         passwordHash,
         role: 'ADMIN',
+        gymId: activeGymId,
         status: 'ACTIVE',
       },
     })
@@ -65,7 +68,7 @@ export async function POST(request: NextRequest) {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 60 * 60 * 24,
+      maxAge: SESSION_MAX_AGE_SECONDS,
       path: '/',
     })
 

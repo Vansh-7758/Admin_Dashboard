@@ -127,6 +127,13 @@ html {
   scroll-behavior: smooth;
 }
 
+@media (max-width: 767px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+}
+
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);

@@ -255,7 +255,7 @@ export default function TrainersPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between px-6 py-4 border-t border-border">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 md:px-6 md:py-4 border-t border-border">
               <span className="text-xs text-muted-foreground">
                 Showing {Math.min((page - 1) * pageSize + 1, total)} to {Math.min(page * pageSize, total)} of {total} trainers
               </span>
@@ -320,7 +320,7 @@ export default function TrainersPage() {
               <Label htmlFor="edit-phone">Phone Number</Label>
               <Input id="edit-phone" error={editForm.formState.errors.phone?.message as any} {...editForm.register('phone')} />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-spec">Specialization</Label>
                 <Input id="edit-spec" error={editForm.formState.errors.specialization?.message as any} {...editForm.register('specialization')} />

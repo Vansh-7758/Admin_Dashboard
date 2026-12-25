@@ -5,10 +5,14 @@ export interface Allocation {
   id: string
   trainerId: string
   clientId: string
+  gymId?: string | null
   allocatedAt: string
+  unallocatedAt?: string | null
   isActive: boolean
   trainer: {
     id: string
+    memberId?: string | null
+    gymId?: string | null
     name: string
     email: string
     specialization: string | null
@@ -16,6 +20,8 @@ export interface Allocation {
   }
   client: {
     id: string
+    memberId?: string | null
+    gymId?: string | null
     name: string
     email: string
     status: string
@@ -24,8 +30,11 @@ export interface Allocation {
 }
 
 export const allocationsService = {
-  async getAll(): Promise<ApiResponse<Allocation[]>> {
-    return apiClient.get<ApiResponse<Allocation[]>>('/api/allocations')
+  async getAll(includeHistory = false): Promise<ApiResponse<Allocation[]>> {
+    return apiClient.get<ApiResponse<Allocation[]>>(
+      '/api/allocations',
+      includeHistory ? { includeHistory: 'true' } : undefined
+    )
   },
 
   async create(data: { trainerId: string; clientId: string }): Promise<ApiResponse<any>> {

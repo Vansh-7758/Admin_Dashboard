@@ -35,14 +35,42 @@ export interface SharedPaymentRequest {
   clientName: string
   clientMemberId: string
   gymId?: string | null
+  planId?: string | null
   planName: string
+  planTier?: string | null
   duration: string
+  durationMonths?: number | null
   trainerOption: string
+  includesTrainer?: boolean
   amount: number
   paymentMethod: string
   status: SharedPaymentStatus
+  notes?: string | null
   createdAt: string
   rejectionReason?: string | null
+}
+
+export interface SharedMembershipPlan {
+  id: string
+  gymId: string | null
+  name: string
+  tier: string
+  durationMonths: number
+  price: number
+  includesTrainer: boolean
+  benefits: string[]
+  isActive: boolean
+}
+
+export interface SharedIntegrationHealth {
+  healthy: boolean
+  statusCode: number
+  boundGymId: string | null
+  configuredGymId: string | null
+  gymIdMatches: boolean
+  pendingPaymentsCount: number | null
+  latencyMs: number
+  error?: string
 }
 
 export interface SharedPaymentActionResponse {
@@ -122,8 +150,10 @@ function getBaseUrl(): string {
 async function getIntegrationConfig() {
   const baseUrl = getBaseUrl()
   const persisted = await getPersistedGymCredentials()
-  const apiKey = persisted.integrationApiKey || process.env.SHARED_APP_API_KEY
-  const gymId = persisted.gymId || process.env.GYM_ID || null
+  const envApiKey = process.env.SHARED_APP_API_KEY?.trim() || null
+  const envGymId = process.env.GYM_ID?.trim() || null
+  const apiKey = persisted.integrationApiKey || envApiKey
+  const gymId = persisted.gymId || envGymId || null
 
   if (!apiKey) {
     throw new SharedApiError(
@@ -134,6 +164,51 @@ async function getIntegrationConfig() {
   }
 
   return { baseUrl, apiKey, gymId, timeoutMs: getTimeoutMs() }
+}
+
+function sanitizeIntegrationHeaders(
+  input?: HeadersInit
+): Record<string, string> {
+  const clean: Record<string, string> = {}
+  if (!input) return clean
+
+  const entries =
+    input instanceof Headers
+      ? Array.from(input.entries())
+      : Array.isArray(input)
+        ? input
+        : Object.entries(input)
+
+  for (const [key, value] of entries) {
+    const lower = key.toLowerCase()
+    // Never send a conflicting x-gym-id header; the backend resolves gym scope from X-Integration-API-Key.
+    if (lower === 'x-gym-id' || lower === 'gym-id' || lower === 'x-integration-api-key') {
+      continue
+    }
+    clean[key] = value
+  }
+  return clean
+}
+
+function assertNoConflictingGymIdInBody(body: BodyInit | null | undefined, boundGymId: string | null) {
+  if (!body || typeof body !== 'string' || !boundGymId) return
+  try {
+    const parsed = JSON.parse(body) as Record<string, unknown>
+    const bodyGymId =
+      (typeof parsed.gym_id === 'string' && parsed.gym_id) ||
+      (typeof parsed.gymId === 'string' && parsed.gymId) ||
+      null
+    if (bodyGymId && bodyGymId !== boundGymId) {
+      throw new SharedApiError(
+        'Refused to send conflicting gym_id that differs from the configured integration API key.',
+        400,
+        'GYM_ID_CONFLICT'
+      )
+    }
+  } catch (err) {
+    if (err instanceof SharedApiError) throw err
+    // Ignore non-JSON body
+  }
 }
 
 function isTimeoutError(error: unknown): boolean {
@@ -391,9 +466,13 @@ function unwrapMemberProfile(
 async function callSharedApi<T>(
   path: string,
   options: RequestInit = {},
-  errorContext: 'member' | 'gym_registration' | 'payment' | 'allocation' = 'member'
+  errorContext: 'member' | 'gym_registration' | 'payment' | 'allocation' = 'member',
+  adminId?: string | null
 ): Promise<T> {
-  const { baseUrl, apiKey, timeoutMs } = await getIntegrationConfig()
+  const { baseUrl, apiKey, gymId, timeoutMs } = await getIntegrationConfig()
+
+  assertNoConflictingGymIdInBody(options.body, gymId)
+  const sanitizedHeaders = sanitizeIntegrationHeaders(options.headers)
 
   let response: Response
   try {
@@ -402,8 +481,9 @@ async function callSharedApi<T>(
       signal: AbortSignal.timeout(timeoutMs),
       headers: {
         'Content-Type': 'application/json',
+        ...sanitizedHeaders,
         'X-Integration-API-Key': apiKey,
-        ...(options.headers || {}),
+        ...(adminId && adminId !== 'admin_system' ? { 'X-Admin-Id': adminId } : {}),
       },
       cache: 'no-store',
     })
@@ -491,12 +571,139 @@ export const sharedAppApi = {
   },
 
   /**
+   * Read-only health check verifying that the configured X-Integration-API-Key
+   * is accepted by the shared backend and bound to the expected gym_id.
+   */
+  async checkIntegrationHealth(): Promise<SharedIntegrationHealth> {
+    const start = Date.now()
+    let configuredGymId: string | null = null
+
+    try {
+      const { baseUrl, apiKey, gymId, timeoutMs } = await getIntegrationConfig()
+      configuredGymId = gymId
+
+      const response = await fetch(`${baseUrl}/api/integration/payments/pending`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(timeoutMs),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Integration-API-Key': apiKey,
+        },
+        cache: 'no-store',
+      })
+
+      const latencyMs = Date.now() - start
+      let payload: Record<string, unknown> = {}
+      try {
+        payload = (await response.json()) as Record<string, unknown>
+      } catch {
+        // Non-JSON response
+      }
+
+      if (!response.ok) {
+        const msg =
+          (typeof payload.message === 'string' && payload.message) ||
+          (typeof payload.error === 'string' && payload.error) ||
+          `HTTP ${response.status}`
+        return {
+          healthy: false,
+          statusCode: response.status,
+          boundGymId: null,
+          configuredGymId,
+          gymIdMatches: false,
+          pendingPaymentsCount: null,
+          latencyMs,
+          error: msg,
+        }
+      }
+
+      const boundGymId =
+        (typeof payload.gym_id === 'string' && payload.gym_id) ||
+        (typeof payload.gymId === 'string' && payload.gymId) ||
+        null
+      const pendingPaymentsCount =
+        typeof payload.count === 'number'
+          ? payload.count
+          : Array.isArray(payload.data)
+            ? payload.data.length
+            : null
+      const gymIdMatches = Boolean(
+        !configuredGymId || !boundGymId || configuredGymId === boundGymId
+      )
+
+      return {
+        healthy: gymIdMatches,
+        statusCode: response.status,
+        boundGymId,
+        configuredGymId,
+        gymIdMatches,
+        pendingPaymentsCount,
+        latencyMs,
+        ...(gymIdMatches
+          ? {}
+          : {
+              error: `API key is bound to gym ${boundGymId}, which conflicts with configured gym ${configuredGymId}.`,
+            }),
+      }
+    } catch (err) {
+      return {
+        healthy: false,
+        statusCode: err instanceof SharedApiError ? err.statusCode : 503,
+        boundGymId: null,
+        configuredGymId,
+        gymIdMatches: false,
+        pendingPaymentsCount: null,
+        latencyMs: Date.now() - start,
+        error: err instanceof Error ? err.message : 'Unable to reach shared backend.',
+      }
+    }
+  },
+
+  /**
+   * Read public membership plans exposed by the shared Client app endpoint.
+   */
+  async getMembershipPlans(gymId?: string | null): Promise<SharedMembershipPlan[]> {
+    try {
+      const baseUrl = getBaseUrl()
+      const query = gymId ? `?gym_id=${encodeURIComponent(gymId)}` : ''
+      const response = await fetch(`${baseUrl}/api/memberships/plans${query}`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(getTimeoutMs()),
+        cache: 'no-store',
+      })
+      if (!response.ok) return []
+      const payload = (await response.json()) as Record<string, unknown>
+      const items = Array.isArray(payload.data) ? payload.data : Array.isArray(payload) ? payload : []
+      return items.map((item) => {
+        const raw = item as Record<string, unknown>
+        return {
+          id: String(raw.id || ''),
+          gymId:
+            (typeof raw.gym_id === 'string' && raw.gym_id) ||
+            (typeof raw.gymId === 'string' && raw.gymId) ||
+            null,
+          name: String(raw.name || 'Membership Plan'),
+          tier: String(raw.tier || 'Standard'),
+          durationMonths: Number(raw.duration_months ?? raw.durationMonths ?? 1) || 1,
+          price: Number(raw.price ?? 0) || 0,
+          includesTrainer: Boolean(raw.includes_trainer ?? raw.includesTrainer ?? false),
+          benefits: Array.isArray(raw.benefits) ? raw.benefits.map(String) : [],
+          isActive: raw.is_active !== false && raw.isActive !== false,
+        }
+      })
+    } catch {
+      return []
+    }
+  },
+
+  /**
    * Validate and associate an existing Trainer or Client with this gym
    * via the authoritative shared Trainer/Client application.
    */
   async recruitMember(
     memberId: string,
-    expectedRole: 'TRAINER' | 'CLIENT'
+    expectedRole: 'TRAINER' | 'CLIENT',
+    adminId?: string | null
   ): Promise<SharedMemberProfile> {
     const { gymId: localGymId } = await getIntegrationConfig()
     let rawResponse: Record<string, unknown>
@@ -509,7 +716,9 @@ export const sharedAppApi = {
             memberId: memberId.trim(),
             expectedRole,
           }),
-        }
+        },
+        'member',
+        adminId
       )
     } catch (err) {
       // If already associated with THIS gym on the shared backend but missing locally,
@@ -585,15 +794,21 @@ export const sharedAppApi = {
    */
   async disassociateMember(
     memberId: string,
-    _role?: 'TRAINER' | 'CLIENT'
+    _role?: 'TRAINER' | 'CLIENT',
+    adminId?: string | null
   ): Promise<void> {
     void _role
-    await callSharedApi('/api/integration/gym/disassociate', {
-      method: 'POST',
-      body: JSON.stringify({
-        memberId: memberId.trim(),
-      }),
-    })
+    await callSharedApi(
+      '/api/integration/gym/disassociate',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          memberId: memberId.trim(),
+        }),
+      },
+      'member',
+      adminId
+    )
   },
 
   /**
@@ -661,7 +876,8 @@ export const sharedAppApi = {
    * Confirm a pending cash membership payment request on the shared backend.
    */
   async confirmCashPayment(
-    paymentRequestId: string
+    paymentRequestId: string,
+    adminId?: string | null
   ): Promise<SharedPaymentActionResponse> {
     const rawResponse = await callSharedApi<Record<string, unknown>>(
       '/api/integration/payments/confirm',
@@ -669,7 +885,8 @@ export const sharedAppApi = {
         method: 'POST',
         body: JSON.stringify({ payment_request_id: paymentRequestId.trim() }),
       },
-      'payment'
+      'payment',
+      adminId
     )
 
     const status = String(
@@ -691,7 +908,8 @@ export const sharedAppApi = {
    */
   async rejectCashPayment(
     paymentRequestId: string,
-    rejectionReason: string
+    rejectionReason: string,
+    adminId?: string | null
   ): Promise<SharedPaymentActionResponse> {
     const rawResponse = await callSharedApi<Record<string, unknown>>(
       '/api/integration/payments/reject',
@@ -702,7 +920,8 @@ export const sharedAppApi = {
           rejection_reason: rejectionReason.trim(),
         }),
       },
-      'payment'
+      'payment',
+      adminId
     )
 
     const status = String(
@@ -724,7 +943,8 @@ export const sharedAppApi = {
    */
   async assignTrainer(
     trainerMemberId: string,
-    clientMemberId: string
+    clientMemberId: string,
+    adminId?: string | null
   ): Promise<void> {
     await callSharedApi(
       '/api/integration/allocations/assign',
@@ -735,7 +955,8 @@ export const sharedAppApi = {
           clientMemberId: clientMemberId.trim(),
         }),
       },
-      'allocation'
+      'allocation',
+      adminId
     )
   },
 
@@ -744,7 +965,8 @@ export const sharedAppApi = {
    */
   async unassignTrainer(
     trainerMemberId: string,
-    clientMemberId: string
+    clientMemberId: string,
+    adminId?: string | null
   ): Promise<void> {
     await callSharedApi(
       '/api/integration/allocations/unassign',
@@ -755,7 +977,8 @@ export const sharedAppApi = {
           clientMemberId: clientMemberId.trim(),
         }),
       },
-      'allocation'
+      'allocation',
+      adminId
     )
   },
 }
@@ -792,6 +1015,14 @@ function normalizePaymentRequest(raw: Record<string, unknown>): SharedPaymentReq
     (typeof plan.name === 'string' && plan.name) ||
     'Membership Plan'
 
+  const durationMonthsRaw = raw.duration_months ?? raw.durationMonths ?? plan.duration_months ?? plan.durationMonths
+  const parsedMonths =
+    typeof durationMonthsRaw === 'number'
+      ? durationMonthsRaw
+      : Number(durationMonthsRaw)
+  const durationMonths =
+    Number.isFinite(parsedMonths) && parsedMonths > 0 ? parsedMonths : null
+
   const durationRaw =
     raw.duration ??
     raw.membership_duration ??
@@ -799,15 +1030,28 @@ function normalizePaymentRequest(raw: Record<string, unknown>): SharedPaymentReq
     raw.duration_days ??
     plan.durationDays ??
     plan.duration_days
-  const duration =
-    typeof durationRaw === 'number'
+  const duration = durationMonths
+    ? `${durationMonths} ${durationMonths === 1 ? 'month' : 'months'}`
+    : typeof durationRaw === 'number'
       ? `${durationRaw} days`
       : typeof durationRaw === 'string' && durationRaw
         ? durationRaw
         : '—'
 
   const trainerRaw =
-    raw.trainerOption ?? raw.trainer_option ?? raw.withTrainer ?? raw.with_trainer ?? raw.includeTrainer
+    raw.includes_trainer ??
+    raw.includesTrainer ??
+    raw.trainerOption ??
+    raw.trainer_option ??
+    raw.withTrainer ??
+    raw.with_trainer ??
+    raw.includeTrainer
+  const includesTrainer =
+    typeof trainerRaw === 'boolean'
+      ? trainerRaw
+      : typeof trainerRaw === 'string'
+        ? trainerRaw.toLowerCase().includes('with trainer')
+        : false
   const trainerOption =
     typeof trainerRaw === 'boolean'
       ? trainerRaw
@@ -846,12 +1090,23 @@ function normalizePaymentRequest(raw: Record<string, unknown>): SharedPaymentReq
       (typeof raw.gymId === 'string' && raw.gymId) ||
       (typeof raw.gym_id === 'string' && raw.gym_id) ||
       null,
+    planId:
+      (typeof raw.planId === 'string' && raw.planId) ||
+      (typeof raw.plan_id === 'string' && raw.plan_id) ||
+      null,
     planName,
+    planTier:
+      (typeof raw.planTier === 'string' && raw.planTier) ||
+      (typeof raw.plan_tier === 'string' && raw.plan_tier) ||
+      null,
     duration,
+    durationMonths,
     trainerOption,
+    includesTrainer,
     amount,
     paymentMethod,
     status,
+    notes: typeof raw.notes === 'string' && raw.notes ? raw.notes : null,
     createdAt,
     rejectionReason:
       (typeof raw.rejectionReason === 'string' && raw.rejectionReason) ||

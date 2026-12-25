@@ -1,6 +1,9 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
+import prisma from '@/lib/prisma'
 import { requireAdmin } from '@/lib/auth'
+import { resolveActiveGymId } from '@/lib/gym-credentials'
+import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
@@ -28,10 +31,28 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const admin = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { gymId: true },
+    })
+    const activeGymId = await resolveActiveGymId(admin?.gymId)
+
     const result = await sharedAppApi.rejectCashPayment(
       parsed.data.paymentRequestId,
-      parsed.data.rejectionReason
+      parsed.data.rejectionReason,
+      session.userId
     )
+
+    await recordAdminAuditLog({
+      adminId: session.userId,
+      gymId: activeGymId,
+      action: 'PAYMENT_REJECTED',
+      entityType: 'membership_payment_request',
+      entityId: parsed.data.paymentRequestId,
+      details: { rejectionReason: parsed.data.rejectionReason },
+      ipAddress: getRequestIp(request.headers),
+    })
+
     return successResponse(
       result,
       result.message || 'Cash payment request rejected'

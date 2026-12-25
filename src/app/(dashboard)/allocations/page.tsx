@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Avatar } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/toast'
 import { useMembers } from '@/hooks/use-members'
@@ -31,9 +32,11 @@ export default function AllocationsPage() {
   // Forms states
   const [selectedClientId, setSelectedClientId] = useState('')
   const [selectedTrainerId, setSelectedTrainerId] = useState('')
+  const [showHistory, setShowHistory] = useState(false)
 
   // Queries
-  const { data: allocations, isLoading: allocationsLoading, refetch: refetchAllocations } = useAllocations()
+  const { data: allocations, isLoading: allocationsLoading, refetch: refetchAllocations } = useAllocations(showHistory)
+  const { data: activeAllocations } = useAllocations(false)
   const { data: clientsRes, isLoading: clientsLoading } = useMembers({ page: 1, pageSize: 100 })
   const { data: trainersRes, isLoading: trainersLoading } = useTrainers({ page: 1, pageSize: 100 })
 
@@ -85,7 +88,7 @@ export default function AllocationsPage() {
   const eligibleClients = clients.filter(
     (c: any) => c.memberships?.[0]?.status === 'ACTIVE'
   )
-  const activeAllocatedClientIds = allocations?.map((a: any) => a.clientId) || []
+  const activeAllocatedClientIds = (activeAllocations || []).map((a: any) => a.clientId)
   const unassignedClients = eligibleClients.filter(
     (c) => !activeAllocatedClientIds.includes(c.id)
   )
@@ -98,9 +101,35 @@ export default function AllocationsPage() {
         {/* Allocations Matrix / List */}
         <div className="lg:col-span-2 space-y-4">
           <Card className="glass-card">
-            <CardHeader>
-              <CardTitle className="text-base font-semibold">Active Allocations</CardTitle>
-              <CardDescription>Members currently paired with personal trainers</CardDescription>
+            <CardHeader className="flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+              <div>
+                <CardTitle className="text-base font-semibold">
+                  {showHistory ? 'Allocation History' : 'Active Allocations'}
+                </CardTitle>
+                <CardDescription>
+                  {showHistory
+                    ? 'Active and past trainer-member pairings with unallocated timestamps'
+                    : 'Members currently paired with personal trainers'}
+                </CardDescription>
+              </div>
+              <div className="flex items-center gap-1 rounded-lg border border-border p-1 bg-muted/30">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={!showHistory ? 'default' : 'ghost'}
+                  onClick={() => setShowHistory(false)}
+                >
+                  Active
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={showHistory ? 'default' : 'ghost'}
+                  onClick={() => setShowHistory(true)}
+                >
+                  History
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="p-0">
               {allocationsLoading ? (
@@ -137,19 +166,30 @@ export default function AllocationsPage() {
                       </div>
 
                       {/* Info & Action */}
-                      <div className="flex items-center justify-between sm:justify-end gap-4">
-                        <span className="text-xs text-muted-foreground">
-                          Since {formatDate(a.allocatedAt).split(',')[0]}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleRemoveAllocation(a.id)}
-                          disabled={deleteAllocationMutation.isPending}
-                          title="Remove pairing"
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
+                      <div className="flex items-center justify-between sm:justify-end gap-3">
+                        <div className="text-right">
+                          <span className="text-xs text-muted-foreground block">
+                            Since {formatDate(a.allocatedAt).split(',')[0]}
+                          </span>
+                          {!a.isActive && a.unallocatedAt && (
+                            <span className="text-[11px] text-muted-foreground/80 block">
+                              Ended {formatDate(a.unallocatedAt).split(',')[0]}
+                            </span>
+                          )}
+                        </div>
+                        {a.isActive ? (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleRemoveAllocation(a.id)}
+                            disabled={deleteAllocationMutation.isPending}
+                            title="Remove pairing"
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        ) : (
+                          <Badge variant="outline">Inactive</Badge>
+                        )}
                       </div>
                     </div>
                   ))}

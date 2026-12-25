@@ -341,7 +341,7 @@ export default function NutritionPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between px-6 py-4 border-t border-border">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 py-3 md:px-6 md:py-4 border-t border-border">
               <span className="text-xs text-muted-foreground">
                 Showing {Math.min((page - 1) * pageSize + 1, total)} to {Math.min(page * pageSize, total)} of {total} records
               </span>
@@ -383,7 +383,7 @@ export default function NutritionPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="nut-food">Food Name</Label>
                 <Input id="nut-food" placeholder="e.g. Oatmeal with fruits" error={addForm.formState.errors.detectedFood?.message} {...addForm.register('detectedFood')} />
@@ -403,7 +403,7 @@ export default function NutritionPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="nut-calories">Calories (kcal) <span className="text-destructive">*</span></Label>
                 <Input
@@ -424,7 +424,7 @@ export default function NutritionPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="nut-carbs">Carbs (g)</Label>
                 <Input

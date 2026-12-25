@@ -297,7 +297,7 @@ export default function PaymentRequestsPage() {
 
           {selectedRequest && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-card/40 p-4 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-border bg-card/40 p-4 text-sm">
                 <div>
                   <p className="text-xs text-muted-foreground">Client Name</p>
                   <p className="font-medium text-foreground">{selectedRequest.clientName}</p>
@@ -308,7 +308,10 @@ export default function PaymentRequestsPage() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Membership Plan</p>
-                  <p className="font-semibold text-foreground">{selectedRequest.planName}</p>
+                  <p className="font-semibold text-foreground">
+                    {selectedRequest.planName}
+                    {selectedRequest.planTier ? ` (${selectedRequest.planTier})` : ''}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Duration</p>
@@ -330,10 +333,16 @@ export default function PaymentRequestsPage() {
                   <p className="text-xs text-muted-foreground">Status</p>
                   <div className="mt-0.5">{paymentStatusBadge(selectedRequest.status)}</div>
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <p className="text-xs text-muted-foreground">Requested At</p>
                   <p className="text-xs text-foreground">{formatDateTime(selectedRequest.createdAt)}</p>
                 </div>
+                {selectedRequest.notes && (
+                  <div className="sm:col-span-2">
+                    <p className="text-xs text-muted-foreground">Notes</p>
+                    <p className="text-xs text-foreground mt-0.5">{selectedRequest.notes}</p>
+                  </div>
+                )}
               </div>
 
               {selectedRequest.status === 'PENDING_ADMIN_CONFIRMATION' && (

@@ -3,9 +3,12 @@ import prisma from '@/lib/prisma'
 import { requireAdmin } from '@/lib/auth'
 import { registerGymSchema } from '@/lib/validators/gym'
 import {
+  getSafeGymCredentialStatus,
   getPersistedGymCredentials,
   saveGymRegistration,
 } from '@/lib/gym-credentials'
+import { seedDefaultPlansForGym } from '@/lib/default-plans'
+import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
@@ -16,7 +19,7 @@ export async function GET(request: NextRequest) {
     if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
 
     const [credentials, profileRows] = await Promise.all([
-      getPersistedGymCredentials(),
+      getSafeGymCredentialStatus(),
       prisma.gymSettings.findMany({
         where: {
           key: {
@@ -41,8 +44,11 @@ export async function GET(request: NextRequest) {
     }
 
     return successResponse({
-      isRegistered: Boolean(credentials.gymId && credentials.integrationApiKey),
+      isRegistered: credentials.isRegistered,
       gymId: credentials.gymId,
+      hasApiKey: credentials.hasApiKey,
+      apiKeySource: credentials.apiKeySource,
+      gymIdMismatch: credentials.gymIdMismatch,
       registeredAt: credentials.registeredAt,
       profile: {
         name: profileMap.gymName || '',
@@ -118,6 +124,7 @@ export async function POST(request: NextRequest) {
         gymId,
         rawApiKey,
         registeredAt,
+        ownerId: session.userId,
         name: result.gym.name || data.name,
         address: data.address,
         phone: data.phone,
@@ -126,6 +133,19 @@ export async function POST(request: NextRequest) {
         state: data.state,
         pincode: data.pincode,
         logoUrl: data.logoUrl,
+      })
+
+      // Seed default membership plans idempotently for newly onboarded gym
+      await seedDefaultPlansForGym(gymId)
+
+      await recordAdminAuditLog({
+        adminId: session.userId,
+        gymId,
+        action: 'GYM_REGISTERED',
+        entityType: 'gym',
+        entityId: gymId,
+        details: { gymName: result.gym.name || data.name },
+        ipAddress: getRequestIp(request.headers),
       })
     } catch (persistError) {
       console.error('Local gym credential persistence failed after shared registration:', persistError)

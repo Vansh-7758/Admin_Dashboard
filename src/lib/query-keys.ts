@@ -14,6 +14,9 @@ export const queryKeys = {
       ['memberships', 'list', params] as const,
     detail: (id: string) => ['memberships', 'detail', id] as const,
   },
+  membershipPlans: {
+    all: ['membershipPlans'] as const,
+  },
   trainers: {
     all: ['trainers'] as const,
     list: (params: Record<string, unknown>) =>

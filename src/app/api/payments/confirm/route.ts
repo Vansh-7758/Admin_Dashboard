@@ -3,6 +3,8 @@ import { z } from 'zod'
 import prisma from '@/lib/prisma'
 import { requireAdmin } from '@/lib/auth'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
+import { resolveActiveGymId } from '@/lib/gym-credentials'
+import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
 const confirmPaymentSchema = z.object({
@@ -13,12 +15,25 @@ const confirmPaymentSchema = z.object({
   duration: z.string().trim().optional(),
 })
 
-function parseDurationDays(duration?: string): number {
-  if (!duration) return 30
-  const match = duration.match(/\d+/)
-  if (!match) return 30
-  const days = Number.parseInt(match[0], 10)
-  return Number.isFinite(days) && days > 0 ? days : 30
+function computeMembershipEndDate(startDate: Date, duration?: string): Date {
+  const endDate = new Date(startDate)
+  if (!duration) {
+    endDate.setMonth(endDate.getMonth() + 1)
+    return endDate
+  }
+  const normalized = duration.toLowerCase()
+  const match = normalized.match(/\d+/)
+  const value = match ? Number.parseInt(match[0], 10) : 1
+  const safeVal = Number.isFinite(value) && value > 0 ? value : 1
+
+  if (normalized.includes('year') || normalized.includes('yr')) {
+    endDate.setFullYear(endDate.getFullYear() + safeVal)
+  } else if (normalized.includes('month') || normalized.includes('mo')) {
+    endDate.setMonth(endDate.getMonth() + safeVal)
+  } else {
+    endDate.setDate(endDate.getDate() + safeVal)
+  }
+  return endDate
 }
 
 // POST /api/payments/confirm — Confirm cash payment via shared backend and sync local projection
@@ -37,16 +52,21 @@ export async function POST(request: NextRequest) {
     }
 
     const { paymentRequestId, clientMemberId, planName, amount, duration } = parsed.data
+    const admin = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { gymId: true },
+    })
+    const activeGymId = await resolveActiveGymId(admin?.gymId)
 
     // 1. Authoritative confirmation on Shared Vyayamai backend
-    const result = await sharedAppApi.confirmCashPayment(paymentRequestId)
+    const result = await sharedAppApi.confirmCashPayment(paymentRequestId, session.userId)
 
     // 2. Sync confirmed membership projection locally so /memberships and /allocations reflect it
     if (clientMemberId && clientMemberId !== '—') {
       try {
         let localClient = await prisma.user.findFirst({
           where: { memberId: clientMemberId, role: 'CLIENT', isDeleted: false },
-          select: { id: true },
+          select: { id: true, gymId: true },
         })
 
         if (!localClient) {
@@ -58,6 +78,7 @@ export async function POST(request: NextRequest) {
                 memberId: profile.memberId,
                 name: profile.name,
                 role: 'CLIENT',
+                ...(activeGymId ? { gymId: activeGymId } : {}),
                 status: 'ACTIVE',
                 isDeleted: false,
                 deletedAt: null,
@@ -69,9 +90,10 @@ export async function POST(request: NextRequest) {
                 passwordHash: '!SHARED_AUTH_MANAGED!',
                 phone: profile.phone ?? null,
                 role: 'CLIENT',
+                gymId: activeGymId,
                 status: 'ACTIVE',
               },
-              select: { id: true },
+              select: { id: true, gymId: true },
             })
             localClient = upserted
           }
@@ -79,10 +101,16 @@ export async function POST(request: NextRequest) {
 
         if (localClient) {
           const startDate = new Date()
-          const endDate = new Date(startDate)
-          endDate.setDate(endDate.getDate() + parseDurationDays(duration))
+          const endDate = computeMembershipEndDate(startDate, duration)
 
           await prisma.$transaction(async (tx) => {
+            if (!localClient!.gymId && activeGymId) {
+              await tx.user.update({
+                where: { id: localClient!.id },
+                data: { gymId: activeGymId },
+              })
+            }
+
             await tx.membership.updateMany({
               where: { clientId: localClient!.id, status: 'ACTIVE', isDeleted: false },
               data: { status: 'EXPIRED' },
@@ -96,7 +124,7 @@ export async function POST(request: NextRequest) {
                 startDate,
                 endDate,
                 status: 'ACTIVE',
-                notes: `Confirmed via Cash Payment Request (${paymentRequestId})`,
+                notes: `Confirmed via Cash Payment Request (${paymentRequestId}) by admin ${session.userId}`,
               },
             })
           })
@@ -105,6 +133,21 @@ export async function POST(request: NextRequest) {
         console.error('Local membership projection sync warning:', syncError)
       }
     }
+
+    await recordAdminAuditLog({
+      adminId: session.userId,
+      gymId: activeGymId,
+      action: 'PAYMENT_CONFIRMED',
+      entityType: 'membership_payment_request',
+      entityId: paymentRequestId,
+      details: {
+        clientMemberId: clientMemberId || null,
+        planName: planName || null,
+        amount: amount ?? null,
+        duration: duration || null,
+      },
+      ipAddress: getRequestIp(request.headers),
+    })
 
     return successResponse(
       result,

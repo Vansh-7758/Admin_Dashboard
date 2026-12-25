@@ -15,6 +15,7 @@ export interface JWTPayload {
 
 const COOKIE_NAME = 'admin-token'
 const SALT_ROUNDS = 12
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30 // 30 days persistent login
 
 // ---------------------------------------------------------------------------
 // Secret key — cached as Uint8Array for jose
@@ -29,12 +30,12 @@ function getSecretKey(): Uint8Array {
 // JWT helpers
 // ---------------------------------------------------------------------------
 
-/** Create a signed JWT that expires in 24 hours */
+/** Create a signed JWT that stays active for 30 days */
 export async function signToken(payload: JWTPayload): Promise<string> {
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('24h')
+    .setExpirationTime('30d')
     .sign(getSecretKey())
 }
 
@@ -105,4 +106,4 @@ export async function requireAdmin(
   return session
 }
 
-export { COOKIE_NAME }
+export { COOKIE_NAME, SESSION_MAX_AGE_SECONDS }

@@ -1,9 +1,13 @@
-import { NextResponse } from 'next/server'
+import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAdmin } from '@/lib/auth'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const session = await requireAdmin(request.headers.get('authorization'))
+    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+
     const today = new Date()
     const thirtyDaysAgo = new Date()
     thirtyDaysAgo.setDate(today.getDate() - 30)

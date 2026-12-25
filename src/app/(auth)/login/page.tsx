@@ -196,6 +196,9 @@ export default function LoginPage() {
                       type="email"
                       placeholder="admin@gymadmin.com"
                       autoComplete="email"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       error={errors.email?.message}
                       {...register('email')}
                     />
@@ -262,6 +265,9 @@ export default function LoginPage() {
                       type="email"
                       placeholder="owner@gym.com"
                       autoComplete="email"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       error={registerForm.formState.errors.email?.message}
                       {...registerForm.register('email')}
                     />

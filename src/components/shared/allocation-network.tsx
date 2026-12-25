@@ -230,7 +230,7 @@ export function AllocationNetwork({ allocations, onSelectNode }: AllocationNetwo
   return (
     <div 
       ref={canvasContainerRef}
-      className="relative w-full h-[580px] rounded-2xl border border-border/40 bg-card/25 backdrop-blur-md overflow-hidden shadow-2xl"
+      className="relative w-full h-[360px] md:h-[580px] rounded-2xl border border-border/40 bg-card/25 backdrop-blur-md overflow-hidden shadow-2xl"
     >
       {/* Node linking animation CSS style */}
       <style>{`
@@ -420,7 +420,7 @@ export function AllocationNetwork({ allocations, onSelectNode }: AllocationNetwo
 
       {/* Active Node Info Detail Panel overlay */}
       {selectedNode && (
-        <div className="absolute top-4 left-4 w-64 p-4 rounded-xl border border-border/50 bg-[#070b19]/90 backdrop-blur-md shadow-xl animate-slide-in-left">
+        <div className="absolute top-3 left-3 md:top-4 md:left-4 w-[calc(100%-1.5rem)] max-w-64 md:w-64 p-4 rounded-xl border border-border/50 bg-[#070b19]/90 backdrop-blur-md shadow-xl animate-slide-in-left">
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-primary">Node Details</h4>
             <Button variant="ghost" size="icon" className="h-5 w-5 hover:bg-muted/50 rounded-full" onClick={() => setSelectedNode(null)}>

@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma'
 import { requireAdmin } from '@/lib/auth'
 import { updateTrainerSchema } from '@/lib/validators/trainer'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
+import { resolveActiveGymId } from '@/lib/gym-credentials'
+import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -66,24 +68,41 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const { id } = await params
     const existing = await prisma.user.findFirst({
       where: { id, role: 'TRAINER', isDeleted: false },
-      select: { id: true, memberId: true },
+      select: { id: true, memberId: true, gymId: true },
     })
     if (!existing) return errorResponse('Trainer not found', 404)
 
+    const admin = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { gymId: true },
+    })
+    const activeGymId = await resolveActiveGymId(admin?.gymId)
+
     // Remove gym association in the shared Trainer/Client app without deleting the global account
     if (existing.memberId) {
-      await sharedAppApi.disassociateMember(existing.memberId, 'TRAINER')
+      await sharedAppApi.disassociateMember(existing.memberId, 'TRAINER', session.userId)
     }
 
+    const now = new Date()
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id },
-        data: { isDeleted: true, deletedAt: new Date(), status: 'INACTIVE' },
+        data: { isDeleted: true, deletedAt: now, status: 'INACTIVE' },
       })
       await tx.trainerAllocation.updateMany({
         where: { trainerId: id, isActive: true },
-        data: { isActive: false },
+        data: { isActive: false, unallocatedAt: now },
       })
+    })
+
+    await recordAdminAuditLog({
+      adminId: session.userId,
+      gymId: existing.gymId || activeGymId,
+      action: 'TRAINER_DISASSOCIATED',
+      entityType: 'user',
+      entityId: id,
+      details: { memberId: existing.memberId },
+      ipAddress: getRequestIp(request.headers),
     })
 
     return successResponse(null, 'Trainer removed from gym successfully')

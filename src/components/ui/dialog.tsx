@@ -97,14 +97,14 @@ function DialogContent({
       {/* Content */}
       <div
         className={cn(
-          'relative z-50 w-full max-w-lg max-h-[90vh] overflow-y-auto mx-4 rounded-xl border border-border bg-card p-6 shadow-2xl animate-fade-in',
+          'relative z-50 w-full max-w-lg max-h-[92vh] sm:max-h-[90vh] overflow-y-auto mx-3 sm:mx-4 rounded-xl border border-border bg-card p-4 sm:p-6 shadow-2xl animate-fade-in',
           className
         )}
       >
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="absolute right-4 top-4 rounded-sm opacity-70 hover:opacity-100 transition-opacity"
+          className="absolute right-3 top-3 sm:right-4 sm:top-4 p-1 sm:p-0 rounded-sm opacity-70 hover:opacity-100 transition-opacity"
         >
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
@@ -128,7 +128,7 @@ function DialogDescription({ className, ...props }: React.HTMLAttributes<HTMLPar
 }
 
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 mt-6', className)} {...props} />
+  return <div className={cn('flex flex-col-reverse gap-2 sm:gap-0 sm:flex-row sm:justify-end sm:space-x-2 mt-6', className)} {...props} />
 }
 
 function DialogClose({ children }: { children: React.ReactNode }) {

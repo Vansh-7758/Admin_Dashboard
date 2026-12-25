@@ -4,11 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { allocationsService } from '@/services/allocations.service'
 import { queryKeys } from '@/lib/query-keys'
 
-export function useAllocations() {
+export function useAllocations(includeHistory = false) {
   return useQuery({
-    queryKey: ['allocations', 'list'],
+    queryKey: ['allocations', 'list', { includeHistory }],
     queryFn: async () => {
-      const res = await allocationsService.getAll()
+      const res = await allocationsService.getAll(includeHistory)
       return res.data || []
     },
     staleTime: 2 * 60 * 1000,

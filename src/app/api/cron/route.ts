@@ -5,13 +5,19 @@ import { successResponse, errorResponse } from '@/lib/api-response'
 // GET /api/cron — Daily data reconciliation cron job
 export async function GET(request: NextRequest) {
   try {
-    // Basic security token verification (optional, e.g. for Vercel Cron protection)
+    // Verify Vercel Cron authorization secret (always required in production)
     const authHeader = request.headers.get('authorization')
     const cronSecret = process.env.CRON_SECRET
-    
+
+    if (process.env.NODE_ENV === 'production' && !cronSecret) {
+      return errorResponse('CRON_SECRET is not configured', 503)
+    }
     if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
       return errorResponse('Unauthorized trigger request', 401)
     }
+
+    // Keep-alive ping so Supabase stays active and connected
+    await prisma.$queryRaw`SELECT 1`
 
     const today = new Date()
     today.setHours(23, 59, 59, 999) // End of today
@@ -70,9 +76,9 @@ export async function GET(request: NextRequest) {
     // Send notifications for expiring memberships
     let notificationsSent = 0
     if (expiringMemberships.length > 0) {
-      // Find a system default admin to send notifications
+      // Find an active non-deleted admin to send automated renewal notifications
       const defaultAdmin = await prisma.user.findFirst({
-        where: { role: 'ADMIN' },
+        where: { role: 'ADMIN', isDeleted: false, status: 'ACTIVE' },
         select: { id: true },
       })
       

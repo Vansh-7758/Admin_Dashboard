@@ -11,7 +11,7 @@ import { useToast } from '@/components/ui/toast'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useSettings, useUpdateSettings } from '@/hooks/use-settings'
-import { Settings, Save, ShieldAlert, Building2, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Settings, Save, ShieldAlert, Building2, CheckCircle2, AlertCircle, Activity, RefreshCw } from 'lucide-react'
 import { useEffect, useState, useCallback } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { registerGymSchema, type RegisterGymInput } from '@/lib/validators/gym'
@@ -28,7 +28,40 @@ interface GymRegistrationStatus {
   isRegistered: boolean
   gymId: string | null
   registeredAt: string | null
+  gymIdMismatch?: boolean
   profile?: Partial<RegisterGymInput>
+}
+
+interface IntegrationHealthResult {
+  credentials: {
+    isRegistered: boolean
+    gymId: string | null
+    hasApiKey: boolean
+    apiKeySource: 'database' | 'env' | 'none'
+    gymIdMismatch: boolean
+  }
+  sharedBackend: {
+    healthy: boolean
+    statusCode: number
+    boundGymId: string | null
+    configuredGymId: string | null
+    gymIdMatches: boolean
+    pendingPaymentsCount: number | null
+    latencyMs: number
+    error?: string
+  }
+  gymLinkage: {
+    gymRecordExists: boolean
+    gymName: string | null
+    ownerId: string | null
+    currentAdminLinked: boolean
+    unlinkedAdminsCount: number
+  }
+  membershipPlans: {
+    localActiveCount: number
+    sharedPublishedCount: number
+  }
+  checkedAt: string
 }
 
 export default function SettingsPage() {
@@ -42,6 +75,25 @@ export default function SettingsPage() {
   const [regLoading, setRegLoading] = useState(true)
   const [regSubmitting, setRegSubmitting] = useState(false)
   const [regError, setRegError] = useState<string | null>(null)
+  const [health, setHealth] = useState<IntegrationHealthResult | null>(null)
+  const [healthLoading, setHealthLoading] = useState(false)
+
+  const runHealthCheck = useCallback(async () => {
+    setHealthLoading(true)
+    try {
+      const res = await fetch('/api/gym/health', { credentials: 'include' })
+      const json = await res.json()
+      if (res.ok && json.data) {
+        setHealth(json.data)
+      } else {
+        toast({ title: 'Health Check Failed', description: json.message || 'Unable to verify integration', variant: 'error' })
+      }
+    } catch {
+      toast({ title: 'Health Check Error', description: 'Failed to contact /api/gym/health', variant: 'error' })
+    } finally {
+      setHealthLoading(false)
+    }
+  }, [toast])
 
   const regForm = useForm<RegisterGymInput>({
     resolver: zodResolver(registerGymSchema),
@@ -190,7 +242,7 @@ export default function SettingsPage() {
         <div className="space-y-6 max-w-3xl">
           {/* Shared Platform Gym Registration */}
           <Card className="glass-card">
-            <CardHeader className="flex-row items-center justify-between gap-4">
+            <CardHeader className="flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Building2 className="h-4 w-4" />
@@ -215,17 +267,89 @@ export default function SettingsPage() {
                   <Skeleton className="h-10 w-2/3" />
                 </div>
               ) : regStatus?.isRegistered ? (
-                <div className="flex items-start gap-3 p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
-                  <div className="space-y-1 text-sm">
-                    <p className="font-semibold text-foreground">Gym is connected to the Vyayamai shared platform</p>
-                    <p className="text-xs text-muted-foreground">
-                      Permanent Gym ID: <span className="font-mono text-foreground">{regStatus.gymId}</span>
-                    </p>
-                    {regStatus.registeredAt && (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3 p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1 text-sm">
+                      <p className="font-semibold text-foreground">Gym is connected to the Vyayamai shared platform</p>
                       <p className="text-xs text-muted-foreground">
-                        Registered on {new Date(regStatus.registeredAt).toLocaleString()}
+                        Permanent Gym ID: <span className="font-mono text-foreground">{regStatus.gymId}</span>
                       </p>
+                      {regStatus.registeredAt && (
+                        <p className="text-xs text-muted-foreground">
+                          Registered on {new Date(regStatus.registeredAt).toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {regStatus.gymIdMismatch && (
+                    <div className="flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs text-amber-300">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>Warning: GYM_ID environment variable does not match the persisted gym_id in the database. Remove conflicting env overrides to prevent cross-gym errors.</span>
+                    </div>
+                  )}
+
+                  <div className="rounded-xl border border-border/60 bg-card/40 p-4 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <div className="flex items-center gap-2 text-sm font-semibold">
+                        <Activity className="h-4 w-4 text-primary" />
+                        <span>Integration Key & Sync Health</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={runHealthCheck}
+                        disabled={healthLoading}
+                      >
+                        <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${healthLoading ? 'animate-spin' : ''}`} />
+                        {healthLoading ? 'Checking...' : 'Run Health Check'}
+                      </Button>
+                    </div>
+
+                    {health && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div className="p-2.5 rounded-lg bg-background/60 border border-border/40">
+                          <p className="text-muted-foreground">API Key Status</p>
+                          <p className="font-semibold mt-0.5">
+                            {health.sharedBackend.healthy ? 'Active & Verified' : 'Issue Detected'}{' '}
+                            <span className="text-muted-foreground font-normal">({health.credentials.apiKeySource})</span>
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-background/60 border border-border/40">
+                          <p className="text-muted-foreground">Key-to-Gym Binding</p>
+                          <p className="font-mono mt-0.5 truncate">
+                            {health.sharedBackend.gymIdMatches ? 'Match' : 'Conflict'}: {health.sharedBackend.boundGymId || '—'}
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-background/60 border border-border/40">
+                          <p className="text-muted-foreground">Shared API Latency / Pending</p>
+                          <p className="font-semibold mt-0.5">
+                            {health.sharedBackend.latencyMs}ms • {health.sharedBackend.pendingPaymentsCount ?? '—'} pending cash
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-background/60 border border-border/40">
+                          <p className="text-muted-foreground">Membership Plans (Local / Shared)</p>
+                          <p className="font-semibold mt-0.5">
+                            {health.membershipPlans.localActiveCount} local / {health.membershipPlans.sharedPublishedCount} shared
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-background/60 border border-border/40 sm:col-span-2">
+                          <p className="text-muted-foreground">Admin & Gym Linkage</p>
+                          <p className="font-semibold mt-0.5">
+                            {health.gymLinkage.currentAdminLinked ? 'Admin linked to gym' : 'Admin missing gym_id'}
+                            {' • '}
+                            {health.gymLinkage.gymRecordExists ? 'Gym record present' : 'Gym record missing'}
+                            {health.gymLinkage.unlinkedAdminsCount > 0 ? ` • ${health.gymLinkage.unlinkedAdminsCount} unlinked admin(s)` : ''}
+                          </p>
+                        </div>
+                        {health.sharedBackend.error && (
+                          <div className="sm:col-span-2 p-2.5 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive">
+                            {health.sharedBackend.error}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

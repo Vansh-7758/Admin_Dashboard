@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma'
 import { requireAdmin } from '@/lib/auth'
 import { updateMemberSchema } from '@/lib/validators/member'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
+import { resolveActiveGymId } from '@/lib/gym-credentials'
+import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
 // GET /api/members/[id] — Get member details with gym relations & authorized global profile
@@ -136,23 +138,40 @@ export async function DELETE(
     const { id } = await params
     const existing = await prisma.user.findFirst({
       where: { id, role: 'CLIENT', isDeleted: false },
-      select: { id: true, memberId: true },
+      select: { id: true, memberId: true, gymId: true },
     })
     if (!existing) return errorResponse('Member not found', 404)
 
+    const admin = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { gymId: true },
+    })
+    const activeGymId = await resolveActiveGymId(admin?.gymId)
+
     if (existing.memberId) {
-      await sharedAppApi.disassociateMember(existing.memberId, 'CLIENT')
+      await sharedAppApi.disassociateMember(existing.memberId, 'CLIENT', session.userId)
     }
 
+    const now = new Date()
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id },
-        data: { isDeleted: true, deletedAt: new Date(), status: 'INACTIVE' },
+        data: { isDeleted: true, deletedAt: now, status: 'INACTIVE' },
       })
       await tx.trainerAllocation.updateMany({
         where: { clientId: id, isActive: true },
-        data: { isActive: false },
+        data: { isActive: false, unallocatedAt: now },
       })
+    })
+
+    await recordAdminAuditLog({
+      adminId: session.userId,
+      gymId: existing.gymId || activeGymId,
+      action: 'MEMBER_DISASSOCIATED',
+      entityType: 'user',
+      entityId: id,
+      details: { memberId: existing.memberId },
+      ipAddress: getRequestIp(request.headers),
     })
 
     return successResponse(null, 'Client removed from gym successfully')

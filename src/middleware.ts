@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { jwtVerify } from 'jose'
 
-const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/auth/register']
+const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/auth/register', '/api/cron']
 const STATIC_PREFIXES = ['/_next', '/favicon.ico', '/images', '/icons']
 
 function getSecretKey(): Uint8Array {
