@@ -25,9 +25,13 @@ export function useLogin() {
   return useMutation({
     mutationFn: (credentials: LoginCredentials) =>
       authService.login(credentials),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.auth.session })
+    onSuccess: (res) => {
+      queryClient.clear()
+      if (res.data?.user) {
+        queryClient.setQueryData(queryKeys.auth.session, res.data.user)
+      }
       router.push('/dashboard')
+      router.refresh()
     },
   })
 }
@@ -40,7 +44,15 @@ export function useLogout() {
     mutationFn: () => authService.logout(),
     onSuccess: () => {
       queryClient.clear()
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.clear()
+        } catch {
+          // Ignore storage errors
+        }
+      }
       router.push('/login')
+      router.refresh()
     },
   })
 }

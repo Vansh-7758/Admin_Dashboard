@@ -26,12 +26,23 @@ export function SmartAssignmentPanel() {
   const clients = clientsRes?.data || []
   const trainers = trainersRes?.data || []
 
-  // Mock AI matching percentages
-  const aiMatches = [
-    { client: 'Rahul Sharma', trainer: 'Arjun Kapoor', percent: 98, reason: 'Weight goals & Strength specialization' },
-    { client: 'Priya Patel', trainer: 'Meera Joshi', percent: 94, reason: 'Cardio focus & Yoga specialization' },
-    { client: 'Amit Kumar', trainer: 'Ravi Shankar', percent: 95, reason: 'CrossFit match' },
-  ]
+  // Build real suggestions from this gym's own unassigned active clients & trainers (zero static mock data)
+  const suggestions = clients
+    .filter((c: any) => c.status === 'ACTIVE' && c.memberships?.[0]?.status === 'ACTIVE' && (!c.clientAllocations || c.clientAllocations.length === 0))
+    .slice(0, 3)
+    .map((c: any, idx: number) => {
+      const trainer = trainers[idx % trainers.length]
+      return trainer
+        ? {
+            clientId: c.id,
+            trainerId: trainer.id,
+            client: c.name,
+            trainer: trainer.name,
+            reason: trainer.specialization ? `Matches ${trainer.specialization}` : 'Available trainer in your gym',
+          }
+        : null
+    })
+    .filter(Boolean) as Array<{ clientId: string; trainerId: string; client: string; trainer: string; reason: string }>
 
   const handleAssign = () => {
     if (!selectedClientId || !selectedTrainerId) {
@@ -99,35 +110,36 @@ export function SmartAssignmentPanel() {
           </select>
         </div>
 
-        {/* AI Recommendations */}
+        {/* Real Gym Pairing Suggestions */}
         <div className="space-y-3 pt-3 border-t border-border/40">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-            <Sparkles className="h-4 w-4 text-amber-400 animate-pulse" />
-            <span>AI Match Recommendations</span>
+            <Sparkles className="h-4 w-4 text-amber-400" />
+            <span>Suggested Pairings</span>
           </div>
-          <div className="space-y-2.5">
-            {aiMatches.map((match, idx) => (
-              <div 
-                key={idx} 
-                className="p-2.5 rounded-xl border border-border/30 bg-[#030712]/30 text-[10px] space-y-1 hover:border-primary/40 transition-all cursor-pointer"
-                onClick={() => {
-                  const c = clients.find(cl => cl.name === match.client)
-                  const t = trainers.find(tr => tr.name === match.trainer)
-                  if (c && t) {
-                    setSelectedClientId(c.id)
-                    setSelectedTrainerId(t.id)
-                    toast({ title: 'AI Match Loaded', description: `Loaded match recommendation`, variant: 'success' })
-                  }
-                }}
-              >
-                <div className="flex justify-between items-center">
-                  <span className="font-semibold text-foreground truncate">{match.client} ⇄ {match.trainer}</span>
-                  <span className="text-amber-400 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded-md text-[8px]">{match.percent}% match</span>
+          {suggestions.length > 0 ? (
+            <div className="space-y-2.5">
+              {suggestions.map((match) => (
+                <div
+                  key={`${match.clientId}-${match.trainerId}`}
+                  className="p-2.5 rounded-xl border border-border/30 bg-[#030712]/30 text-[10px] space-y-1 hover:border-primary/40 transition-all cursor-pointer"
+                  onClick={() => {
+                    setSelectedClientId(match.clientId)
+                    setSelectedTrainerId(match.trainerId)
+                    toast({ title: 'Suggestion Loaded', description: `${match.client} ⇄ ${match.trainer}`, variant: 'success' })
+                  }}
+                >
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-semibold text-foreground truncate">{match.client} ⇄ {match.trainer}</span>
+                  </div>
+                  <p className="text-muted-foreground truncate">{match.reason}</p>
                 </div>
-                <p className="text-muted-foreground truncate">{match.reason}</p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground rounded-xl border border-dashed border-border/40 p-3 text-center">
+              Add active members and trainers in your gym to see pairing suggestions.
+            </p>
+          )}
         </div>
       </div>
 

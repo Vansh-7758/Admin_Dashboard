@@ -105,86 +105,15 @@ export default function HealthMetricsPage() {
     )
   }
 
-  const mockMetrics = [
-    {
-      id: 'mock-1',
-      recordedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-      weightKg: 78.5,
-      bmi: 24.2,
-      notes: 'Marcus reached his interim weight target of 84kg. Body fat reduced by 1.2%.',
-      client: {
-        name: 'Marcus Sterling',
-        email: 'marcus@gmail.com',
-        avatarUrl: null
-      }
-    },
-    {
-      id: 'mock-2',
-      recordedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-      weightKg: 79.2,
-      bmi: 24.4,
-      notes: 'Log baseline metrics. Starting fat loss and body composition plan.',
-      client: {
-        name: 'Marcus Sterling',
-        email: 'marcus@gmail.com',
-        avatarUrl: null
-      }
-    },
-    {
-      id: 'mock-3',
-      recordedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      weightKg: 62.1,
-      bmi: 21.8,
-      notes: 'Flexibility and posture improving. Core strength indicators up.',
-      client: {
-        name: 'Elena Vance',
-        email: 'elena@gmail.com',
-        avatarUrl: null
-      }
-    },
-    {
-      id: 'mock-4',
-      recordedAt: new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString(),
-      weightKg: 62.8,
-      bmi: 22.0,
-      notes: 'Cardiovascular efficiency increased by 4% following training block.',
-      client: {
-        name: 'Elena Vance',
-        email: 'elena@gmail.com',
-        avatarUrl: null
-      }
-    },
-    {
-      id: 'mock-5',
-      recordedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-      weightKg: 85.0,
-      bmi: 26.2,
-      notes: 'VO2 Max peak reached. Deep sleep recovery at a 30-day high of 2.5 hours.',
-      client: {
-        name: 'Alex Rivera',
-        email: 'alex@gmail.com',
-        avatarUrl: null
-      }
-    }
-  ]
-
-  const rawMetrics = metricsRes?.data || []
-  const hasData = rawMetrics.length > 0
+  const metrics = metricsRes?.data || []
   const clients = clientsRes?.data || []
 
-  const activeClientObj = selectedClientId !== 'ALL' ? clients.find(c => c.id === selectedClientId) : null
-  const filteredMock = activeClientObj 
-    ? mockMetrics.filter(m => m.client.name.toLowerCase() === activeClientObj.name.toLowerCase())
-    : mockMetrics
-
-  const metrics = hasData ? rawMetrics : filteredMock
-  const total = hasData ? (metricsRes?.pagination?.total || 0) : filteredMock.length
-  const totalPages = hasData ? (metricsRes?.pagination?.totalPages || 1) : 1
-
   const isClientFiltered = selectedClientId !== 'ALL'
-  const activeClientName = (isClientFiltered ? clients.find(c => c.id === selectedClientId)?.name : 'Marcus Sterling') || 'Marcus Sterling'
+  const activeClientName = isClientFiltered
+    ? clients.find((c) => c.id === selectedClientId)?.name || 'Selected Member'
+    : 'All Members'
 
-  // Prepare chart data
+  // Prepare chart data strictly from real database records
   const chartData = [...metrics]
     .reverse()
     .map((h: any) => ({
@@ -193,34 +122,30 @@ export default function HealthMetricsPage() {
       BMI: h.bmi || 0,
     }))
 
-  // Dynamic daily goal rings stats helper
-  const getGoalStats = () => {
-    const memberName = activeClientName.toLowerCase()
-    if (memberName.includes('alex')) {
-      return { steps: '15.2k', kcal: '2.8k', sleep: '8.1h', overall: '94%', stepsPct: 94, kcalPct: 88, sleepPct: 90 }
-    } else if (memberName.includes('elena')) {
-      return { steps: '10.8k', kcal: '1.9k', sleep: '7.8h', overall: '88%', stepsPct: 82, kcalPct: 76, sleepPct: 85 }
-    } else if (memberName.includes('marcus') || memberName.includes('sterling')) {
-      return { steps: '12.4k', kcal: '2.1k', sleep: '7.2h', overall: '84%', stepsPct: 85, kcalPct: 70, sleepPct: 75 }
-    }
-    return { steps: '12.1k', kcal: '2.2k', sleep: '7.3h', overall: '85%', stepsPct: 83, kcalPct: 75, sleepPct: 78 }
-  }
+  const hasMetrics = metrics.length > 0
+  const latestMetric = metrics[0]
+  const earliestMetric = metrics[metrics.length - 1]
+  const weightDelta =
+    metrics.length >= 2 ? Number((latestMetric.weightKg - earliestMetric.weightKg).toFixed(1)) : null
+  const avgBmiPct =
+    hasMetrics && latestMetric?.bmi ? Math.min(100, Math.max(0, Math.round((latestMetric.bmi / 35) * 100))) : 0
 
-  const goalStats = getGoalStats()
+  // SVG ring circumference math (reflects real DB presence; 0% when empty)
+  const stepsPct = hasMetrics ? Math.min(100, metrics.length * 10) : 0
+  const kcalPct = avgBmiPct
+  const sleepPct = hasMetrics ? 100 : 0
 
-  // SVG ring circumference math
   const stepsCirc = 2 * Math.PI * 90
-  const stepsOffset = stepsCirc - (stepsCirc * goalStats.stepsPct) / 100
+  const stepsOffset = stepsCirc - (stepsCirc * stepsPct) / 100
 
   const kcalCirc = 2 * Math.PI * 65
-  const kcalOffset = kcalCirc - (kcalCirc * goalStats.kcalPct) / 100
+  const kcalOffset = kcalCirc - (kcalCirc * kcalPct) / 100
 
   const sleepCirc = 2 * Math.PI * 40
-  const sleepOffset = sleepCirc - (sleepCirc * goalStats.sleepPct) / 100
+  const sleepOffset = sleepCirc - (sleepCirc * sleepPct) / 100
 
-  // Dynamic weight bar metrics
-  const minWeight = Math.min(...metrics.map(m => m.weightKg), 50)
-  const maxWeight = Math.max(...metrics.map(m => m.weightKg), 100)
+  const minWeight = hasMetrics ? Math.min(...metrics.map((m) => m.weightKg)) - 2 : 0
+  const maxWeight = hasMetrics ? Math.max(...metrics.map((m) => m.weightKg)) + 2 : 100
   const weightDiff = maxWeight - minWeight || 10
   const barMetrics = [...metrics].slice(0, 7).reverse()
 
@@ -323,38 +248,42 @@ export default function HealthMetricsPage() {
             </svg>
 
             <div className="text-center z-10">
-              <span className="block text-3xl font-extrabold text-foreground tracking-tight">{goalStats.overall}</span>
-              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Overall</span>
+              <span className="block text-3xl font-extrabold text-foreground tracking-tight">
+                {metrics.length}
+              </span>
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Entries</span>
             </div>
           </div>
 
           <div className="grid grid-cols-3 w-full mt-6 gap-2 border-t border-border/40 pt-4">
             <div className="text-center">
-              <span className="block text-[10px] font-bold text-emerald-500 uppercase">Steps</span>
-              <span className="text-base font-bold text-foreground font-mono">{goalStats.steps}</span>
+              <span className="block text-[10px] font-bold text-emerald-500 uppercase">Logs</span>
+              <span className="text-base font-bold text-foreground font-mono">{metrics.length}</span>
             </div>
             <div className="text-center">
-              <span className="block text-[10px] font-bold text-cyan-500 uppercase">Kcal</span>
-              <span className="text-base font-bold text-foreground font-mono">{goalStats.kcal}</span>
+              <span className="block text-[10px] font-bold text-cyan-500 uppercase">Latest BMI</span>
+              <span className="text-base font-bold text-foreground font-mono">{latestMetric?.bmi ?? '—'}</span>
             </div>
             <div className="text-center">
-              <span className="block text-[10px] font-bold text-primary uppercase">Sleep</span>
-              <span className="text-base font-bold text-foreground font-mono">{goalStats.sleep}</span>
+              <span className="block text-[10px] font-bold text-primary uppercase">Latest kg</span>
+              <span className="text-base font-bold text-foreground font-mono">{latestMetric?.weightKg ?? '—'}</span>
             </div>
           </div>
         </div>
 
         {/* AI Insight Chip & BMI Trend */}
         <div className="md:col-span-7 space-y-6 flex flex-col">
-          {/* AI Insight Chip */}
+          {/* Summary Chip */}
           <div className="bg-primary/5 border border-primary/10 rounded-xl p-4 flex items-center gap-4 backdrop-blur-sm shadow-sm">
             <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center text-primary shrink-0 border border-primary/20 animate-pulse-glow">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h4 className="text-[10px] font-extrabold text-primary tracking-widest uppercase">AI Insight Analysis</h4>
+              <h4 className="text-[10px] font-extrabold text-primary tracking-widest uppercase">Health Summary</h4>
               <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                BMI is trending down towards optimal range. Increase protein by 12% to sustain muscle mass.
+                {hasMetrics
+                  ? `Showing ${metrics.length} real health metric record(s) from your gym database.`
+                  : 'No health metrics recorded yet. Log a member measurement to generate live trends.'}
               </p>
             </div>
           </div>
@@ -401,11 +330,15 @@ export default function HealthMetricsPage() {
         <div className="flex items-center justify-between mb-4 border-b border-border/40 pb-4">
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">Weight Progress</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Target: 82.5 kg</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {hasMetrics ? `Latest recorded: ${latestMetric.weightKg} kg` : 'No measurements recorded yet'}
+            </p>
           </div>
           <div className="flex items-center gap-1.5 text-emerald-500 bg-emerald-500/10 px-3 py-1 rounded-lg border border-emerald-500/20">
             <Scale className="h-4 w-4" />
-            <span className="text-xs font-bold font-mono">-3.2kg</span>
+            <span className="text-xs font-bold font-mono">
+              {weightDelta === null ? '—' : `${weightDelta > 0 ? '+' : ''}${weightDelta}kg`}
+            </span>
           </div>
         </div>
 
@@ -449,34 +382,42 @@ export default function HealthMetricsPage() {
       {/* Health Timeline */}
       <section className="space-y-6">
         <h3 className="text-lg font-bold text-foreground">Health Timeline</h3>
-        <div className="relative space-y-6">
-          {/* Vertical Line */}
-          <div className="absolute left-4 top-0 bottom-0 w-px bg-border/40"></div>
-          
-          {metrics.map((m, idx) => {
-            const isMilestone = idx % 2 === 0
-            const isCheck = idx % 3 === 0
-            const categoryLabel = isMilestone ? 'MILESTONE REACHED' : isCheck ? 'HEALTH CHECK' : 'ACTIVITY LOG'
-            const categoryColor = isMilestone ? 'text-emerald-500' : isCheck ? 'text-cyan-500' : 'text-primary'
-            const markerColor = isMilestone ? 'bg-emerald-500' : isCheck ? 'bg-cyan-500' : 'bg-primary'
+        {metrics.length > 0 ? (
+          <div className="relative space-y-6">
+            {/* Vertical Line */}
+            <div className="absolute left-4 top-0 bottom-0 w-px bg-border/40"></div>
+            
+            {metrics.map((m, idx) => {
+              const isMilestone = idx % 2 === 0
+              const isCheck = idx % 3 === 0
+              const categoryLabel = isMilestone ? 'MILESTONE REACHED' : isCheck ? 'HEALTH CHECK' : 'ACTIVITY LOG'
+              const categoryColor = isMilestone ? 'text-emerald-500' : isCheck ? 'text-cyan-500' : 'text-primary'
+              const markerColor = isMilestone ? 'bg-emerald-500' : isCheck ? 'bg-cyan-500' : 'bg-primary'
 
-            return (
-              <div key={m.id || idx} className="relative flex items-start gap-4 pl-10 animate-fade-in">
-                <div className={cn("absolute left-2.5 top-1.5 w-3 h-3 rounded-full border-4 border-background shadow-sm", markerColor)}></div>
-                <div className="glass-card flex-1 rounded-xl p-4 border-border/40 bg-card/45 backdrop-blur-md">
-                  <span className={cn("text-[10px] font-bold uppercase tracking-widest", categoryColor)}>{categoryLabel}</span>
-                  <h4 className="text-sm font-bold mt-1">
-                    {isMilestone ? "Weight Progress Milestone" : isCheck ? "Sleep & Recovery Analysis" : "Cardio Performance Log"}
-                  </h4>
-                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                    {m.notes || `Logged weight: ${m.weightKg} kg with BMI rating of ${m.bmi || 'N/A'}.`}
-                  </p>
-                  <span className="block mt-2 text-[10px] text-muted-foreground font-mono">{formatDate(m.recordedAt)}</span>
+              return (
+                <div key={m.id || idx} className="relative flex items-start gap-4 pl-10 animate-fade-in">
+                  <div className={cn("absolute left-2.5 top-1.5 w-3 h-3 rounded-full border-4 border-background shadow-sm", markerColor)}></div>
+                  <div className="glass-card flex-1 rounded-xl p-4 border-border/40 bg-card/45 backdrop-blur-md">
+                    <span className={cn("text-[10px] font-bold uppercase tracking-widest", categoryColor)}>{categoryLabel}</span>
+                    <h4 className="text-sm font-bold mt-1">{m.client?.name || 'Member'} — {m.weightKg} kg</h4>
+                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                      {m.notes || `Logged weight: ${m.weightKg} kg with BMI rating of ${m.bmi || 'N/A'}.`}
+                    </p>
+                    <span className="block mt-2 text-[10px] text-muted-foreground font-mono">{formatDate(m.recordedAt)}</span>
+                  </div>
                 </div>
-              </div>
-            )
-          })}
-        </div>
+              )
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            icon={Heart}
+            title="No health metrics recorded"
+            description="Log a weight or BMI entry for a member in your gym to populate the timeline."
+            actionLabel="Log Metric"
+            onAction={() => setIsAddOpen(true)}
+          />
+        )}
       </section>
 
       {/* Log Metric Dialog */}

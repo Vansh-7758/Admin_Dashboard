@@ -147,17 +147,26 @@ function getBaseUrl(): string {
   return baseUrl
 }
 
-async function getIntegrationConfig() {
+async function getIntegrationConfig(targetGymId?: string | null) {
   const baseUrl = getBaseUrl()
-  const persisted = await getPersistedGymCredentials()
-  const envApiKey = process.env.SHARED_APP_API_KEY?.trim() || null
-  const envGymId = process.env.GYM_ID?.trim() || null
-  const apiKey = persisted.integrationApiKey || envApiKey
-  const gymId = persisted.gymId || envGymId || null
-
-  if (!apiKey) {
+  if (!targetGymId) {
     throw new SharedApiError(
-      'Gym integration credentials are not configured. Please register this gym in Settings.',
+      'This account has no registered gym yet. Please register your gym in Settings first.',
+      400,
+      'GYM_NOT_REGISTERED'
+    )
+  }
+
+  const persisted = await getPersistedGymCredentials(targetGymId)
+  const envGymId = process.env.GYM_ID?.trim() || null
+  const envMatchesThisGym = Boolean(envGymId && envGymId === targetGymId)
+  const envApiKey = envMatchesThisGym ? process.env.SHARED_APP_API_KEY?.trim() || null : null
+  const apiKey = persisted.integrationApiKey || envApiKey
+  const gymId = persisted.gymId || null
+
+  if (!apiKey || !gymId) {
+    throw new SharedApiError(
+      'Gym integration credentials are not configured for your gym. Please register your gym in Settings.',
       503,
       'INTEGRATION_NOT_CONFIGURED'
     )
@@ -467,9 +476,10 @@ async function callSharedApi<T>(
   path: string,
   options: RequestInit = {},
   errorContext: 'member' | 'gym_registration' | 'payment' | 'allocation' = 'member',
-  adminId?: string | null
+  adminId?: string | null,
+  targetGymId?: string | null
 ): Promise<T> {
-  const { baseUrl, apiKey, gymId, timeoutMs } = await getIntegrationConfig()
+  const { baseUrl, apiKey, gymId, timeoutMs } = await getIntegrationConfig(targetGymId)
 
   assertNoConflictingGymIdInBody(options.body, gymId)
   const sanitizedHeaders = sanitizeIntegrationHeaders(options.headers)
@@ -574,12 +584,12 @@ export const sharedAppApi = {
    * Read-only health check verifying that the configured X-Integration-API-Key
    * is accepted by the shared backend and bound to the expected gym_id.
    */
-  async checkIntegrationHealth(): Promise<SharedIntegrationHealth> {
+  async checkIntegrationHealth(targetGymId?: string | null): Promise<SharedIntegrationHealth> {
     const start = Date.now()
-    let configuredGymId: string | null = null
+    let configuredGymId: string | null = targetGymId || null
 
     try {
-      const { baseUrl, apiKey, gymId, timeoutMs } = await getIntegrationConfig()
+      const { baseUrl, apiKey, gymId, timeoutMs } = await getIntegrationConfig(targetGymId)
       configuredGymId = gymId
 
       const response = await fetch(`${baseUrl}/api/integration/payments/pending`, {
@@ -703,9 +713,10 @@ export const sharedAppApi = {
   async recruitMember(
     memberId: string,
     expectedRole: 'TRAINER' | 'CLIENT',
-    adminId?: string | null
+    adminId?: string | null,
+    targetGymId?: string | null
   ): Promise<SharedMemberProfile> {
-    const { gymId: localGymId } = await getIntegrationConfig()
+    const { gymId: localGymId } = await getIntegrationConfig(targetGymId)
     let rawResponse: Record<string, unknown>
     try {
       rawResponse = await callSharedApi<Record<string, unknown>>(
@@ -718,13 +729,14 @@ export const sharedAppApi = {
           }),
         },
         'member',
-        adminId
+        adminId,
+        targetGymId
       )
     } catch (err) {
       // If already associated with THIS gym on the shared backend but missing locally,
       // fetch their profile so the Owner Dashboard can sync them into local users.
       if (err instanceof SharedApiError && err.statusCode === 409) {
-        const existingProfile = await this.getMemberProfile(memberId.trim())
+        const existingProfile = await this.getMemberProfile(memberId.trim(), targetGymId)
         if (
           existingProfile &&
           (!localGymId ||
@@ -795,7 +807,8 @@ export const sharedAppApi = {
   async disassociateMember(
     memberId: string,
     _role?: 'TRAINER' | 'CLIENT',
-    adminId?: string | null
+    adminId?: string | null,
+    targetGymId?: string | null
   ): Promise<void> {
     void _role
     await callSharedApi(
@@ -807,7 +820,8 @@ export const sharedAppApi = {
         }),
       },
       'member',
-      adminId
+      adminId,
+      targetGymId
     )
   },
 
@@ -815,11 +829,17 @@ export const sharedAppApi = {
    * Fetch global profile and fitness metadata for an associated member.
    * Returns null if integration is unavailable so UI can degrade gracefully.
    */
-  async getMemberProfile(memberId: string): Promise<SharedMemberProfile | null> {
+  async getMemberProfile(
+    memberId: string,
+    targetGymId?: string | null
+  ): Promise<SharedMemberProfile | null> {
     try {
       const rawResponse = await callSharedApi<Record<string, unknown>>(
         `/api/integration/members/${encodeURIComponent(memberId.trim())}`,
-        { method: 'GET' }
+        { method: 'GET' },
+        'member',
+        null,
+        targetGymId
       )
       return unwrapMemberProfile(rawResponse, memberId.trim())
     } catch {
@@ -830,11 +850,13 @@ export const sharedAppApi = {
   /**
    * Fetch pending cash membership payment requests for this gym.
    */
-  async getPendingPayments(): Promise<SharedPaymentRequest[]> {
+  async getPendingPayments(targetGymId?: string | null): Promise<SharedPaymentRequest[]> {
     const rawResponse = await callSharedApi<unknown>(
       '/api/integration/payments/pending',
       { method: 'GET' },
-      'payment'
+      'payment',
+      null,
+      targetGymId
     )
 
     let list: unknown[] = []
@@ -877,7 +899,8 @@ export const sharedAppApi = {
    */
   async confirmCashPayment(
     paymentRequestId: string,
-    adminId?: string | null
+    adminId?: string | null,
+    targetGymId?: string | null
   ): Promise<SharedPaymentActionResponse> {
     const rawResponse = await callSharedApi<Record<string, unknown>>(
       '/api/integration/payments/confirm',
@@ -886,7 +909,8 @@ export const sharedAppApi = {
         body: JSON.stringify({ payment_request_id: paymentRequestId.trim() }),
       },
       'payment',
-      adminId
+      adminId,
+      targetGymId
     )
 
     const status = String(
@@ -909,7 +933,8 @@ export const sharedAppApi = {
   async rejectCashPayment(
     paymentRequestId: string,
     rejectionReason: string,
-    adminId?: string | null
+    adminId?: string | null,
+    targetGymId?: string | null
   ): Promise<SharedPaymentActionResponse> {
     const rawResponse = await callSharedApi<Record<string, unknown>>(
       '/api/integration/payments/reject',
@@ -921,7 +946,8 @@ export const sharedAppApi = {
         }),
       },
       'payment',
-      adminId
+      adminId,
+      targetGymId
     )
 
     const status = String(
@@ -944,7 +970,8 @@ export const sharedAppApi = {
   async assignTrainer(
     trainerMemberId: string,
     clientMemberId: string,
-    adminId?: string | null
+    adminId?: string | null,
+    targetGymId?: string | null
   ): Promise<void> {
     await callSharedApi(
       '/api/integration/allocations/assign',
@@ -956,7 +983,8 @@ export const sharedAppApi = {
         }),
       },
       'allocation',
-      adminId
+      adminId,
+      targetGymId
     )
   },
 
@@ -966,7 +994,8 @@ export const sharedAppApi = {
   async unassignTrainer(
     trainerMemberId: string,
     clientMemberId: string,
-    adminId?: string | null
+    adminId?: string | null,
+    targetGymId?: string | null
   ): Promise<void> {
     await callSharedApi(
       '/api/integration/allocations/unassign',
@@ -978,7 +1007,8 @@ export const sharedAppApi = {
         }),
       },
       'allocation',
-      adminId
+      adminId,
+      targetGymId
     )
   },
 }

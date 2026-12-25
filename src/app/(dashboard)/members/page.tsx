@@ -262,20 +262,9 @@ export default function MembersPage() {
           {members.map((member: any) => {
             const activeMembership = member.memberships?.[0]
             const planName = activeMembership ? activeMembership.planName : 'No Plan'
-            
-            // Map custom health score based on user details
-            let healthScore = 85
-            if (member.name === 'Marcus Sterling') healthScore = 68
-            else if (member.name === 'Alex Rivera') healthScore = 92
-            else if (member.name === 'Elena Vance') healthScore = 84
-            else if (member.name === 'Jordan Thorne') healthScore = 42
-            else {
-              const charCodeSum = member.name.split('').reduce((acc: number, char: string) => acc + char.charCodeAt(0), 0)
-              healthScore = 50 + (charCodeSum % 46)
-            }
-
-            const healthColor = healthScore >= 80 ? 'bg-primary' : healthScore >= 60 ? 'bg-secondary' : 'bg-destructive'
-            const healthTextColor = healthScore >= 80 ? 'text-primary' : healthScore >= 60 ? 'text-secondary' : 'text-destructive'
+            const statusLabel = member.status === 'ACTIVE' ? 100 : member.status === 'INACTIVE' ? 50 : 25
+            const healthColor = member.status === 'ACTIVE' ? 'bg-primary' : member.status === 'INACTIVE' ? 'bg-secondary' : 'bg-destructive'
+            const healthTextColor = member.status === 'ACTIVE' ? 'text-primary' : member.status === 'INACTIVE' ? 'text-secondary' : 'text-destructive'
 
             return (
               <div key={member.id} className="glass-card rounded-xl p-4 md:p-6 flex flex-col gap-4 animate-fade-in">
@@ -312,12 +301,12 @@ export default function MembersPage() {
 
                 <div className="grid grid-cols-2 gap-4 pt-3 border-t border-border/40">
                   <div>
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Health Index</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Account Status</p>
                     <div className="flex items-center gap-3 mt-1.5">
                       <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                        <div className={cn("h-full", healthColor)} style={{ width: `${healthScore}%` }}></div>
+                        <div className={cn("h-full", healthColor)} style={{ width: `${statusLabel}%` }}></div>
                       </div>
-                      <span className={cn("text-xs font-bold font-mono", healthTextColor)}>{healthScore}</span>
+                      <span className={cn("text-xs font-bold font-mono", healthTextColor)}>{member.status}</span>
                     </div>
                   </div>
                   <div className="text-right">

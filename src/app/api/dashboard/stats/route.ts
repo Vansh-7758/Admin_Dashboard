@@ -1,13 +1,28 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
+import { getAdminScope } from '@/lib/admin-scope'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
 
+    // Newly registered admin with no gym yet strictly receives all zeros
+    if (!scope.gymId) {
+      return successResponse({
+        totalMembers: 0,
+        activeMembers: 0,
+        activeMemberships: 0,
+        expiredMemberships: 0,
+        upcomingRenewals: 0,
+        totalTrainers: 0,
+        monthlyRevenue: 0,
+        newMembersThisMonth: 0,
+      })
+    }
+
+    const gymId = scope.gymId
     const today = new Date()
     const thirtyDaysAgo = new Date()
     thirtyDaysAgo.setDate(today.getDate() - 30)
@@ -15,67 +30,58 @@ export async function GET(request: NextRequest) {
     const nextThirtyDays = new Date()
     nextThirtyDays.setDate(today.getDate() + 30)
 
-    // 1. Total Members (Clients)
-    const totalMembers = await prisma.user.count({
-      where: { role: 'CLIENT', isDeleted: false },
-    })
-
-    // 2. Total Trainers
-    const totalTrainers = await prisma.user.count({
-      where: { role: 'TRAINER', isDeleted: false },
-    })
-
-    // 3. Active Memberships
-    const activeMemberships = await prisma.membership.count({
-      where: { status: 'ACTIVE', isDeleted: false },
-    })
-
-    // 4. Expired Memberships
-    const expiredMemberships = await prisma.membership.count({
-      where: { status: 'EXPIRED', isDeleted: false },
-    })
-
-    // 5. Upcoming Renewals (active memberships expiring in next 30 days)
-    const upcomingRenewals = await prisma.membership.count({
-      where: {
-        status: 'ACTIVE',
-        isDeleted: false,
-        endDate: {
-          gte: today,
-          lte: nextThirtyDays,
+    const [
+      totalMembers,
+      totalTrainers,
+      activeMemberships,
+      expiredMemberships,
+      upcomingRenewals,
+      newMembersThisMonth,
+      revenueSum,
+    ] = await Promise.all([
+      prisma.user.count({
+        where: { role: 'CLIENT', isDeleted: false, gymId },
+      }),
+      prisma.user.count({
+        where: { role: 'TRAINER', isDeleted: false, gymId },
+      }),
+      prisma.membership.count({
+        where: { status: 'ACTIVE', isDeleted: false, client: { gymId, isDeleted: false } },
+      }),
+      prisma.membership.count({
+        where: { status: 'EXPIRED', isDeleted: false, client: { gymId, isDeleted: false } },
+      }),
+      prisma.membership.count({
+        where: {
+          status: 'ACTIVE',
+          isDeleted: false,
+          client: { gymId, isDeleted: false },
+          endDate: { gte: today, lte: nextThirtyDays },
         },
-      },
-    })
-
-    // 6. New Members This Month (clients created in last 30 days)
-    const newMembersThisMonth = await prisma.user.count({
-      where: {
-        role: 'CLIENT',
-        isDeleted: false,
-        createdAt: {
-          gte: thirtyDaysAgo,
+      }),
+      prisma.user.count({
+        where: {
+          role: 'CLIENT',
+          isDeleted: false,
+          gymId,
+          createdAt: { gte: thirtyDaysAgo },
         },
-      },
-    })
-
-    // 7. Monthly Revenue (sum of amounts of memberships started in the last 30 days)
-    const revenueSum = await prisma.membership.aggregate({
-      _sum: {
-        amount: true,
-      },
-      where: {
-        isDeleted: false,
-        startDate: {
-          gte: thirtyDaysAgo,
+      }),
+      prisma.membership.aggregate({
+        _sum: { amount: true },
+        where: {
+          isDeleted: false,
+          client: { gymId },
+          startDate: { gte: thirtyDaysAgo },
         },
-      },
-    })
+      }),
+    ])
 
     const monthlyRevenue = revenueSum._sum.amount || 0
 
     return successResponse({
       totalMembers,
-      activeMembers: activeMemberships, // active members corresponds to active memberships in this model
+      activeMembers: activeMemberships,
       activeMemberships,
       expiredMemberships,
       upcomingRenewals,

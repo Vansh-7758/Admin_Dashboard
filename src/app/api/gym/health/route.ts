@@ -1,68 +1,53 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
+import { getAdminScope } from '@/lib/admin-scope'
 import { getSafeGymCredentialStatus } from '@/lib/gym-credentials'
 import { sharedAppApi } from '@/lib/shared-api'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
-// GET /api/gym/health — Admin-only integration health check (never exposes API keys or secrets)
+// GET /api/gym/health — Admin-only integration health check strictly scoped to admin's gym
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
 
-    const [credentialStatus, adminUser] = await Promise.all([
-      getSafeGymCredentialStatus(),
-      prisma.user.findUnique({
-        where: { id: session.userId },
-        select: { id: true, email: true, gymId: true },
-      }),
-    ])
+    const credentialStatus = await getSafeGymCredentialStatus(scope.gymId)
 
     const [sharedHealth, localPlansCount, sharedPlans] = await Promise.all([
-      credentialStatus.hasApiKey
-        ? sharedAppApi.checkIntegrationHealth()
+      credentialStatus.hasApiKey && scope.gymId
+        ? sharedAppApi.checkIntegrationHealth(scope.gymId)
         : Promise.resolve({
             healthy: false,
             statusCode: 503,
             boundGymId: null,
-            configuredGymId: credentialStatus.gymId,
+            configuredGymId: scope.gymId,
             gymIdMatches: false,
             pendingPaymentsCount: null,
             latencyMs: 0,
-            error: 'No integration API key is configured for this gym.',
+            error: scope.gymId
+              ? 'No integration API key is configured for this gym.'
+              : 'This admin account has not registered a gym yet.',
           }),
-      credentialStatus.gymId
+      scope.gymId
         ? prisma.membershipPlan.count({
-            where: { gymId: credentialStatus.gymId, isActive: true },
+            where: { gymId: scope.gymId, isActive: true },
           })
         : Promise.resolve(0),
-      credentialStatus.gymId
-        ? sharedAppApi.getMembershipPlans(credentialStatus.gymId)
+      scope.gymId
+        ? sharedAppApi.getMembershipPlans(scope.gymId)
         : Promise.resolve([]),
     ])
-
-    const unlinkedAdminsCount = await prisma.user.count({
-      where: { role: 'ADMIN', isDeleted: false, gymId: null },
-    })
-
-    const gymRow = credentialStatus.gymId
-      ? await prisma.gym.findUnique({
-          where: { id: credentialStatus.gymId },
-          select: { id: true, name: true, ownerId: true, isActive: true },
-        })
-      : null
 
     return successResponse({
       credentials: credentialStatus,
       sharedBackend: sharedHealth,
       gymLinkage: {
-        gymRecordExists: Boolean(gymRow),
-        gymName: gymRow?.name || null,
-        ownerId: gymRow?.ownerId || null,
-        currentAdminLinked: Boolean(adminUser?.gymId && (!credentialStatus.gymId || adminUser.gymId === credentialStatus.gymId)),
-        currentAdminGymId: adminUser?.gymId || null,
-        unlinkedAdminsCount,
+        gymRecordExists: Boolean(scope.gym),
+        gymName: scope.gym?.name || null,
+        ownerId: scope.gym?.ownerId || null,
+        currentAdminLinked: Boolean(scope.gymId),
+        currentAdminGymId: scope.gymId,
+        unlinkedAdminsCount: scope.gymId ? 0 : 1,
       },
       membershipPlans: {
         localActiveCount: localPlansCount,

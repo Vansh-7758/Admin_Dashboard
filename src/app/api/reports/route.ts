@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { getSession } from '@/lib/auth'
+import { getAdminScope } from '@/lib/admin-scope'
 import { errorResponse } from '@/lib/api-response'
 import ExcelJS from 'exceljs'
 
 // GET /api/reports — Export reports as Excel or CSV
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSession()
-    if (!session || session.role !== 'ADMIN') {
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) {
       return errorResponse('Unauthorized. Admin access only.', 401)
     }
 
@@ -20,13 +20,13 @@ export async function GET(request: NextRequest) {
       return errorResponse('Invalid report type. Must be members, memberships, or revenue.', 422)
     }
 
-    // 1. Fetch relevant data based on type
+    // 1. Fetch relevant data strictly scoped to admin's gym
     let data: any[] = []
     let filename = `report_${type}_${Date.now()}`
 
-    if (type === 'members') {
+    if (scope.gymId && type === 'members') {
       data = await prisma.user.findMany({
-        where: { role: 'CLIENT', isDeleted: false },
+        where: { role: 'CLIENT', isDeleted: false, gymId: scope.gymId },
         select: {
           id: true,
           name: true,
@@ -38,15 +38,15 @@ export async function GET(request: NextRequest) {
         },
         orderBy: { createdAt: 'desc' },
       })
-    } else if (type === 'memberships') {
+    } else if (scope.gymId && type === 'memberships') {
       data = await prisma.membership.findMany({
-        where: { isDeleted: false },
+        where: { isDeleted: false, client: { gymId: scope.gymId } },
         include: { client: { select: { name: true, email: true } } },
         orderBy: { createdAt: 'desc' },
       })
-    } else if (type === 'revenue') {
+    } else if (scope.gymId && type === 'revenue') {
       data = await prisma.membership.findMany({
-        where: { isDeleted: false },
+        where: { isDeleted: false, client: { gymId: scope.gymId } },
         select: {
           id: true,
           planName: true,

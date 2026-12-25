@@ -17,25 +17,30 @@ datasource db {
 // ============================================================================
 
 model Gym {
-  id        String   @id
-  name      String
-  ownerId   String?  @map("owner_id")
-  address   String?  @db.Text
-  phone     String?
-  email     String?
-  city      String?
-  state     String?
-  pincode   String?
-  logoUrl   String?  @map("logo_url")
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id                 String    @id
+  name               String
+  ownerId            String?   @map("owner_id")
+  address            String?   @db.Text
+  phone              String?
+  email              String?
+  city               String?
+  state              String?
+  pincode            String?
+  logoUrl            String?   @map("logo_url")
+  integrationApiKey  String?   @map("integration_api_key")
+  registeredAt       DateTime? @map("gym_registered_at")
+  notificationAlerts Boolean   @default(true) @map("notification_alerts")
+  billingCurrency    String    @default("INR") @map("billing_currency")
+  isActive           Boolean   @default(true) @map("is_active")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
 
   owner              User?               @relation("GymOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   users              User[]              @relation("GymUsers")
   membershipPlans    MembershipPlan[]
   trainerAllocations TrainerAllocation[]
   auditLogs          AdminAuditLog[]
+  notifications      Notification[]
 
   @@map("gyms")
   @@index([ownerId])
@@ -189,16 +194,19 @@ model DailyNutrition {
 
 model Notification {
   id        String   @id @default(cuid())
+  gymId     String?  @map("gym_id")
   title     String
   message   String   @db.Text
   type      String   @default("GENERAL")
   sentById  String   @map("sent_by_id")
   createdAt DateTime @default(now()) @map("created_at")
 
+  gym        Gym?                    @relation(fields: [gymId], references: [id], onDelete: SetNull)
   sentBy     User                    @relation("SentNotifications", fields: [sentById], references: [id])
   recipients NotificationRecipient[]
 
   @@map("notifications")
+  @@index([gymId])
   @@index([sentById])
   @@index([type])
   @@index([createdAt])

@@ -1,30 +1,38 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getAdminScope } from '@/lib/admin-scope'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
-// GET /api/attendance — List recent check-in/out records
+// GET /api/attendance — List recent check-in/out records strictly for this admin's gym
 export async function GET(req: NextRequest) {
   try {
+    const scope = await getAdminScope(req.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) {
+      return successResponse({ records: [], totalToday: 0 })
+    }
+
     const { searchParams } = new URL(req.url)
-    const limit = parseInt(searchParams.get('limit') || '20')
+    const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '20', 10) || 20, 1), 100)
 
-    const records = await prisma.attendance.findMany({
-      take: limit,
-      orderBy: { checkInAt: 'desc' },
-      include: {
-        user: {
-          select: { id: true, name: true, email: true, avatarUrl: true, role: true }
-        }
-      }
-    })
-
-    const totalToday = await prisma.attendance.count({
-      where: {
-        checkInAt: {
-          gte: new Date(new Date().setHours(0, 0, 0, 0))
-        }
-      }
-    })
+    const [records, totalToday] = await Promise.all([
+      prisma.attendance.findMany({
+        where: { user: { gymId: scope.gymId } },
+        take: limit,
+        orderBy: { checkInAt: 'desc' },
+        include: {
+          user: {
+            select: { id: true, name: true, email: true, avatarUrl: true, role: true },
+          },
+        },
+      }),
+      prisma.attendance.count({
+        where: {
+          user: { gymId: scope.gymId },
+          checkInAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+        },
+      }),
+    ])
 
     return successResponse({ records, totalToday })
   } catch (error) {
@@ -33,9 +41,15 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/attendance — Record member QR / Manual Check-in
+// POST /api/attendance — Record member check-in strictly within this admin's gym
 export async function POST(req: NextRequest) {
   try {
+    const scope = await getAdminScope(req.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) {
+      return errorResponse('Please register your gym in Settings before recording attendance.', 400)
+    }
+
     const body = await req.json()
     const { userId, deviceType, notes } = body
 
@@ -43,13 +57,13 @@ export async function POST(req: NextRequest) {
       return errorResponse('User ID is required for check-in', 400)
     }
 
-    // Check if member exists
-    const user = await prisma.user.findUnique({ where: { id: userId } })
+    const user = await prisma.user.findFirst({
+      where: { id: userId, gymId: scope.gymId, isDeleted: false },
+    })
     if (!user) {
-      return errorResponse('User not found', 404)
+      return errorResponse('User not found in your gym', 404)
     }
 
-    // Record check-in
     const record = await prisma.attendance.create({
       data: {
         userId,
@@ -57,8 +71,8 @@ export async function POST(req: NextRequest) {
         notes: notes || 'Check-in recorded via Admin Portal',
       },
       include: {
-        user: { select: { id: true, name: true, email: true, avatarUrl: true } }
-      }
+        user: { select: { id: true, name: true, email: true, avatarUrl: true } },
+      },
     })
 
     return successResponse(record, 'Check-in recorded successfully', 201)

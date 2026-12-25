@@ -19,6 +19,7 @@ export async function GET() {
         email: true,
         phone: true,
         role: true,
+        gymId: true,
         status: true,
         avatarUrl: true,
         createdAt: true,

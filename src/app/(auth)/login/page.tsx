@@ -58,6 +58,7 @@ export default function LoginPage() {
       }
       toast({ title: 'Welcome back!', description: 'Redirecting to dashboard...', variant: 'success' })
       router.push('/dashboard')
+      router.refresh()
     } catch {
       toast({ title: 'Error', description: 'Something went wrong. Please try again.', variant: 'error' })
     } finally {
@@ -87,6 +88,7 @@ export default function LoginPage() {
       }
       toast({ title: 'Account Created!', description: 'Redirecting to dashboard...', variant: 'success' })
       router.push('/dashboard')
+      router.refresh()
     } catch {
       toast({ title: 'Error', description: 'Something went wrong. Please try again.', variant: 'error' })
     } finally {

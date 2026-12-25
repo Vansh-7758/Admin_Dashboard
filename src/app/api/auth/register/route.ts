@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { hashPassword, signToken, COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from '@/lib/auth'
-import { resolveActiveGymId } from '@/lib/gym-credentials'
 import { registerSchema } from '@/lib/validators/auth'
 import { errorResponse } from '@/lib/api-response'
 import { Role } from '@/types'
@@ -27,20 +26,21 @@ export async function POST(request: NextRequest) {
 
     const { name, email, password } = parsed.data
 
-    const existing = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } })
+    const normalizedEmail = email.trim().toLowerCase()
+    const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } })
     if (existing) {
       return errorResponse('An account with this email already exists', 409)
     }
 
-    const activeGymId = await resolveActiveGymId()
+    // New admin accounts ALWAYS start isolated with no gym_id and zero data
     const passwordHash = await hashPassword(password)
     const user = await prisma.user.create({
       data: {
         name: name.trim(),
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         passwordHash,
         role: 'ADMIN',
-        gymId: activeGymId,
+        gymId: null,
         status: 'ACTIVE',
       },
     })

@@ -29,50 +29,56 @@ export interface SafeGymCredentialStatus {
 }
 
 /**
- * Server-only helper to read persisted gym registration credentials from GymSettings.
- * Never expose integrationApiKey to client components or API responses.
+ * Server-only helper to read per-gym registration credentials STRICTLY for the specified gymId.
+ * Never returns another gym's credentials when gymId is null.
  */
-export async function getPersistedGymCredentials(): Promise<PersistedGymCredentials> {
-  const rows = await prisma.gymSettings.findMany({
-    where: {
-      key: {
-        in: [
-          GYM_CREDENTIAL_KEYS.GYM_ID,
-          GYM_CREDENTIAL_KEYS.INTEGRATION_API_KEY,
-          GYM_CREDENTIAL_KEYS.REGISTERED_AT,
-        ],
-      },
+export async function getPersistedGymCredentials(
+  gymId?: string | null
+): Promise<PersistedGymCredentials> {
+  if (!gymId) {
+    return { gymId: null, integrationApiKey: null, registeredAt: null }
+  }
+
+  const gym = await prisma.gym.findUnique({
+    where: { id: gymId },
+    select: {
+      id: true,
+      integrationApiKey: true,
+      registeredAt: true,
     },
   })
 
-  const map: Record<string, string> = {}
-  for (const row of rows) {
-    map[row.key] = row.value
+  if (!gym) {
+    return { gymId: null, integrationApiKey: null, registeredAt: null }
   }
 
   return {
-    gymId: map[GYM_CREDENTIAL_KEYS.GYM_ID] || null,
-    integrationApiKey: map[GYM_CREDENTIAL_KEYS.INTEGRATION_API_KEY] || null,
-    registeredAt: map[GYM_CREDENTIAL_KEYS.REGISTERED_AT] || null,
+    gymId: gym.id,
+    integrationApiKey: gym.integrationApiKey || null,
+    registeredAt: gym.registeredAt ? gym.registeredAt.toISOString() : null,
   }
 }
 
 /**
  * Safe metadata-only status suitable for Admin API responses and health checks.
+ * Scoped strictly to the logged-in admin's gymId.
  */
-export async function getSafeGymCredentialStatus(): Promise<SafeGymCredentialStatus> {
-  const persisted = await getPersistedGymCredentials()
+export async function getSafeGymCredentialStatus(
+  adminGymId?: string | null
+): Promise<SafeGymCredentialStatus> {
+  const persisted = await getPersistedGymCredentials(adminGymId)
   const envGymId = process.env.GYM_ID?.trim() || null
-  const envApiKey = process.env.SHARED_APP_API_KEY?.trim() || null
+  const envMatchesThisGym = Boolean(adminGymId && envGymId && adminGymId === envGymId)
+  const envApiKey = envMatchesThisGym ? process.env.SHARED_APP_API_KEY?.trim() || null : null
   const hasDbKey = Boolean(persisted.integrationApiKey)
   const hasApiKey = hasDbKey || Boolean(envApiKey)
-  const gymId = persisted.gymId || envGymId || null
+  const gymId = persisted.gymId || null
   const gymIdMismatch = Boolean(persisted.gymId && envGymId && persisted.gymId !== envGymId)
 
   return {
     isRegistered: Boolean(gymId && hasApiKey),
     gymId,
-    envGymId,
+    envGymId: adminGymId ? envGymId : null,
     hasApiKey,
     apiKeySource: hasDbKey ? 'database' : envApiKey ? 'env' : 'none',
     gymIdMismatch,
@@ -81,12 +87,11 @@ export async function getSafeGymCredentialStatus(): Promise<SafeGymCredentialSta
 }
 
 /**
- * Resolve the authoritative gymId for the currently active deployment.
+ * Resolve ONLY the authenticated admin's own gymId.
+ * Never falls back to global gym_settings or env GYM_ID.
  */
 export async function resolveActiveGymId(adminGymId?: string | null): Promise<string | null> {
-  if (adminGymId) return adminGymId
-  const persisted = await getPersistedGymCredentials()
-  return persisted.gymId || process.env.GYM_ID?.trim() || null
+  return adminGymId || null
 }
 
 export interface SaveGymRegistrationInput {
@@ -106,39 +111,20 @@ export interface SaveGymRegistrationInput {
 
 /**
  * Persist gym registration credentials, gyms table row, and owner users.gym_id atomically.
+ * Credentials are stored strictly per-gym on public.gyms (never overwriting another gym's keys).
  */
 export async function saveGymRegistration(
   data: SaveGymRegistrationInput
 ): Promise<void> {
-  const entries: Array<[string, string]> = [
-    [GYM_CREDENTIAL_KEYS.GYM_ID, data.gymId],
-    [GYM_CREDENTIAL_KEYS.INTEGRATION_API_KEY, data.rawApiKey],
-    [GYM_CREDENTIAL_KEYS.REGISTERED_AT, data.registeredAt],
-    ['gymName', data.name],
-  ]
-
-  if (data.address !== undefined) entries.push(['gymAddress', data.address])
-  if (data.phone !== undefined) entries.push(['gymPhone', data.phone])
-  if (data.email !== undefined) entries.push(['gymEmail', data.email])
-  if (data.city !== undefined) entries.push(['gymCity', data.city])
-  if (data.state !== undefined) entries.push(['gymState', data.state])
-  if (data.pincode !== undefined) entries.push(['gymPincode', data.pincode])
-  if (data.logoUrl !== undefined) entries.push(['gymLogoUrl', data.logoUrl])
+  const regDate = new Date(data.registeredAt)
 
   await prisma.$transaction(async (tx) => {
-    for (const [key, value] of entries) {
-      await tx.gymSettings.upsert({
-        where: { key },
-        update: { value },
-        create: { key, value },
-      })
-    }
-
-    // Ensure canonical gym row exists with owner_id linked
     await tx.gym.upsert({
       where: { id: data.gymId },
       update: {
         name: data.name,
+        integrationApiKey: data.rawApiKey,
+        registeredAt: regDate,
         ...(data.ownerId ? { ownerId: data.ownerId } : {}),
         ...(data.address !== undefined ? { address: data.address || null } : {}),
         ...(data.phone !== undefined ? { phone: data.phone || null } : {}),
@@ -153,6 +139,8 @@ export async function saveGymRegistration(
         id: data.gymId,
         name: data.name,
         ownerId: data.ownerId || null,
+        integrationApiKey: data.rawApiKey,
+        registeredAt: regDate,
         address: data.address || null,
         phone: data.phone || null,
         email: data.email || null,

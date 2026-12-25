@@ -1,9 +1,8 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
+import { getAdminScope } from '@/lib/admin-scope'
 import { updateMemberSchema } from '@/lib/validators/member'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
-import { resolveActiveGymId } from '@/lib/gym-credentials'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
@@ -13,12 +12,13 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) return errorResponse('Member not found', 404)
 
     const { id } = await params
     const member = await prisma.user.findFirst({
-      where: { id, role: 'CLIENT', isDeleted: false },
+      where: { id, role: 'CLIENT', isDeleted: false, gymId: scope.gymId },
       select: {
         id: true, memberId: true, name: true, email: true, phone: true, gender: true,
         dateOfBirth: true, address: true, role: true, heightCm: true,
@@ -61,7 +61,7 @@ export async function GET(
 
     // Retrieve latest global profile from shared app without overwriting local records
     const sharedProfile = member.memberId
-      ? await sharedAppApi.getMemberProfile(member.memberId)
+      ? await sharedAppApi.getMemberProfile(member.memberId, scope.gymId)
       : null
 
     return successResponse({
@@ -86,8 +86,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) return errorResponse('Member not found', 404)
 
     const { id } = await params
     const body = await request.json()
@@ -103,7 +104,7 @@ export async function PUT(
       return errorResponse('Validation failed', 422, fieldErrors)
     }
 
-    const existing = await prisma.user.findFirst({ where: { id, role: 'CLIENT', isDeleted: false } })
+    const existing = await prisma.user.findFirst({ where: { id, role: 'CLIENT', isDeleted: false, gymId: scope.gymId } })
     if (!existing) return errorResponse('Member not found', 404)
 
     const data = parsed.data
@@ -132,24 +133,19 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) return errorResponse('Member not found', 404)
 
     const { id } = await params
     const existing = await prisma.user.findFirst({
-      where: { id, role: 'CLIENT', isDeleted: false },
+      where: { id, role: 'CLIENT', isDeleted: false, gymId: scope.gymId },
       select: { id: true, memberId: true, gymId: true },
     })
     if (!existing) return errorResponse('Member not found', 404)
 
-    const admin = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { gymId: true },
-    })
-    const activeGymId = await resolveActiveGymId(admin?.gymId)
-
     if (existing.memberId) {
-      await sharedAppApi.disassociateMember(existing.memberId, 'CLIENT', session.userId)
+      await sharedAppApi.disassociateMember(existing.memberId, 'CLIENT', scope.adminId, scope.gymId)
     }
 
     const now = new Date()
@@ -165,8 +161,8 @@ export async function DELETE(
     })
 
     await recordAdminAuditLog({
-      adminId: session.userId,
-      gymId: existing.gymId || activeGymId,
+      adminId: scope.adminId,
+      gymId: scope.gymId,
       action: 'MEMBER_DISASSOCIATED',
       entityType: 'user',
       entityId: id,

@@ -1,9 +1,8 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
+import { getAdminScope } from '@/lib/admin-scope'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
-import { resolveActiveGymId } from '@/lib/gym-credentials'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
@@ -39,8 +38,13 @@ function computeMembershipEndDate(startDate: Date, duration?: string): Date {
 // POST /api/payments/confirm — Confirm cash payment via shared backend and sync local projection
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) {
+      return errorResponse('Please register your gym in Settings before confirming payments.', 400)
+    }
+    const session = scope.session
+    const activeGymId = scope.gymId
 
     const body = await request.json()
     const parsed = confirmPaymentSchema.safeParse(body)
@@ -52,25 +56,20 @@ export async function POST(request: NextRequest) {
     }
 
     const { paymentRequestId, clientMemberId, planName, amount, duration } = parsed.data
-    const admin = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { gymId: true },
-    })
-    const activeGymId = await resolveActiveGymId(admin?.gymId)
 
     // 1. Authoritative confirmation on Shared Vyayamai backend
-    const result = await sharedAppApi.confirmCashPayment(paymentRequestId, session.userId)
+    const result = await sharedAppApi.confirmCashPayment(paymentRequestId, session.userId, activeGymId)
 
     // 2. Sync confirmed membership projection locally so /memberships and /allocations reflect it
     if (clientMemberId && clientMemberId !== '—') {
       try {
         let localClient = await prisma.user.findFirst({
-          where: { memberId: clientMemberId, role: 'CLIENT', isDeleted: false },
+          where: { memberId: clientMemberId, role: 'CLIENT', isDeleted: false, gymId: activeGymId },
           select: { id: true, gymId: true },
         })
 
         if (!localClient) {
-          const profile = await sharedAppApi.getMemberProfile(clientMemberId)
+          const profile = await sharedAppApi.getMemberProfile(clientMemberId, activeGymId)
           if (profile && profile.email && profile.name) {
             const upserted = await prisma.user.upsert({
               where: { email: profile.email },

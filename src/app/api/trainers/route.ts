@@ -1,23 +1,26 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
+import { getAdminScope } from '@/lib/admin-scope'
 import { recruitTrainerSchema } from '@/lib/validators/trainer'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
-import { resolveActiveGymId } from '@/lib/gym-credentials'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse, paginatedResponse } from '@/lib/api-response'
 import { parsePaginationParams, paginationArgs } from '@/lib/utils'
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
 
     const { page, pageSize, search, sortBy, sortOrder } = parsePaginationParams(request.nextUrl.searchParams)
+    if (!scope.gymId) {
+      return paginatedResponse([], 0, page, pageSize)
+    }
 
     const where = {
       role: 'TRAINER' as const,
       isDeleted: false,
+      gymId: scope.gymId,
       ...(search && {
         OR: [
           { name: { contains: search, mode: 'insensitive' as const } },
@@ -51,8 +54,13 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) {
+      return errorResponse('Please register your gym in Settings before recruiting trainers.', 400)
+    }
+    const session = scope.session
+    const activeGymId = scope.gymId
 
     const body = await request.json()
     const parsed = recruitTrainerSchema.safeParse(body)
@@ -73,24 +81,23 @@ export async function POST(request: NextRequest) {
       where: { memberId, isDeleted: false },
     })
     if (existingActive) {
-      return errorResponse('This trainer is already recruited in your gym.', 409)
+      return errorResponse(
+        existingActive.gymId === activeGymId
+          ? 'This trainer is already recruited in your gym.'
+          : 'This trainer is already associated with another gym.',
+        409
+      )
     }
 
-    const admin = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { gymId: true },
-    })
-    const activeGymId = await resolveActiveGymId(admin?.gymId)
-
     // Validate & associate via authoritative shared Trainer/Client backend
-    const profile = await sharedAppApi.recruitMember(memberId, 'TRAINER', session.userId)
+    const profile = await sharedAppApi.recruitMember(memberId, 'TRAINER', session.userId, activeGymId)
 
     // Associate or re-activate local gym projection without creating a duplicate global account
     const existingRecord = await prisma.user.findFirst({
       where: { OR: [{ memberId: profile.memberId }, { email: profile.email }] },
     })
 
-    const resolvedGymId = profile.associatedGymId || activeGymId
+    const resolvedGymId = activeGymId
 
     const trainer = existingRecord
       ? await prisma.user.update({

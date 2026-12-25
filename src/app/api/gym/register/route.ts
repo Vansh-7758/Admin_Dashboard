@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
-import { registerGymSchema } from '@/lib/validators/gym'
+import { getAdminScope } from '@/lib/admin-scope'
 import {
   getSafeGymCredentialStatus,
   getPersistedGymCredentials,
@@ -9,39 +8,17 @@ import {
 } from '@/lib/gym-credentials'
 import { seedDefaultPlansForGym } from '@/lib/default-plans'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
+import { registerGymSchema } from '@/lib/validators/gym'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
-// GET /api/gym/register — Return safe gym registration status (never expose secrets)
+// GET /api/gym/register — Return safe gym registration status strictly for this admin's gym
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
 
-    const [credentials, profileRows] = await Promise.all([
-      getSafeGymCredentialStatus(),
-      prisma.gymSettings.findMany({
-        where: {
-          key: {
-            in: [
-              'gymName',
-              'gymAddress',
-              'gymPhone',
-              'gymEmail',
-              'gymCity',
-              'gymState',
-              'gymPincode',
-              'gymLogoUrl',
-            ],
-          },
-        },
-      }),
-    ])
-
-    const profileMap: Record<string, string> = {}
-    for (const row of profileRows) {
-      profileMap[row.key] = row.value
-    }
+    const credentials = await getSafeGymCredentialStatus(scope.gymId)
 
     return successResponse({
       isRegistered: credentials.isRegistered,
@@ -51,14 +28,14 @@ export async function GET(request: NextRequest) {
       gymIdMismatch: credentials.gymIdMismatch,
       registeredAt: credentials.registeredAt,
       profile: {
-        name: profileMap.gymName || '',
-        address: profileMap.gymAddress || '',
-        phone: profileMap.gymPhone || '',
-        email: profileMap.gymEmail || '',
-        city: profileMap.gymCity || '',
-        state: profileMap.gymState || '',
-        pincode: profileMap.gymPincode || '',
-        logoUrl: profileMap.gymLogoUrl || '',
+        name: scope.gym?.name || '',
+        address: scope.gym?.address || '',
+        phone: scope.gym?.phone || '',
+        email: scope.gym?.email || '',
+        city: scope.gym?.city || '',
+        state: scope.gym?.state || '',
+        pincode: scope.gym?.pincode || '',
+        logoUrl: scope.gym?.logoUrl || '',
       },
     })
   } catch (error) {
@@ -67,16 +44,17 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/gym/register — One-time gym registration against shared Vyayamai backend
+// POST /api/gym/register — One-time gym registration strictly for this admin account
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
 
-    const existing = await getPersistedGymCredentials()
+    const session = scope.session
+    const existing = await getPersistedGymCredentials(scope.gymId)
     if (existing.gymId || existing.integrationApiKey) {
       return errorResponse(
-        'This gym deployment is already registered. Duplicate registration is not allowed.',
+        'This admin account already has a registered gym. Duplicate registration is not allowed.',
         409
       )
     }

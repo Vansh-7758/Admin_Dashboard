@@ -11,7 +11,7 @@ export function useDashboardStats() {
       const res = await dashboardService.getStats()
       return res.data!
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30 * 1000,
   })
 }
 
@@ -22,7 +22,7 @@ export function useMembershipGrowth() {
       const res = await dashboardService.getMembershipGrowth()
       return res.data!
     },
-    staleTime: 10 * 60 * 1000,
+    staleTime: 30 * 1000,
   })
 }
 
@@ -33,6 +33,17 @@ export function useRevenueTrend() {
       const res = await dashboardService.getRevenueTrend()
       return res.data!
     },
-    staleTime: 10 * 60 * 1000,
+    staleTime: 30 * 1000,
+  })
+}
+
+export function useDashboardActivity() {
+  return useQuery({
+    queryKey: queryKeys.dashboard.activity,
+    queryFn: async () => {
+      const res = await dashboardService.getActivity()
+      return res.data!
+    },
+    staleTime: 30 * 1000,
   })
 }

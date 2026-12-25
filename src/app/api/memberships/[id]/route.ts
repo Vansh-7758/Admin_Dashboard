@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
+import { getAdminScope } from '@/lib/admin-scope'
 import { updateMembershipSchema } from '@/lib/validators/membership'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
@@ -9,8 +9,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) return errorResponse('Membership not found', 404)
 
     const { id } = await params
     const body = await request.json()
@@ -21,7 +22,7 @@ export async function PUT(
       where: {
         id,
         isDeleted: false,
-        client: { role: 'CLIENT', isDeleted: false },
+        client: { role: 'CLIENT', isDeleted: false, gymId: scope.gymId },
       },
     })
     if (!existing) return errorResponse('Membership not found', 404)

@@ -1,20 +1,31 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getAdminScope } from '@/lib/admin-scope'
 import { createHealthMetricSchema } from '@/lib/validators/health-metric'
 import { successResponse, errorResponse, paginatedResponse } from '@/lib/api-response'
 import { parsePaginationParams, paginationArgs } from '@/lib/utils'
 
 export async function GET(request: NextRequest) {
   try {
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+
     const { page, pageSize } = parsePaginationParams(request.nextUrl.searchParams)
+    if (!scope.gymId) {
+      return paginatedResponse([], 0, page, pageSize)
+    }
+
     const clientId = request.nextUrl.searchParams.get('clientId') || undefined
 
-    const where = { ...(clientId && { clientId }) }
+    const where = {
+      client: { gymId: scope.gymId, isDeleted: false },
+      ...(clientId && { clientId }),
+    }
 
     const [metrics, total] = await Promise.all([
       prisma.clientHealthMetric.findMany({
         where,
-        include: { client: { select: { id: true, name: true, email: true } } },
+        include: { client: { select: { id: true, name: true, email: true, avatarUrl: true } } },
         orderBy: { recordedAt: 'desc' },
         ...paginationArgs(page, pageSize),
       }),
@@ -35,9 +46,21 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) {
+      return errorResponse('Please register your gym in Settings before logging health metrics.', 400)
+    }
+
     const body = await request.json()
     const parsed = createHealthMetricSchema.safeParse(body)
     if (!parsed.success) return errorResponse('Validation failed', 422)
+
+    const client = await prisma.user.findFirst({
+      where: { id: parsed.data.clientId, role: 'CLIENT', isDeleted: false, gymId: scope.gymId },
+      select: { id: true },
+    })
+    if (!client) return errorResponse('Client not found in your gym', 404)
 
     const metric = await prisma.clientHealthMetric.create({
       data: {
@@ -49,7 +72,7 @@ export async function POST(request: NextRequest) {
           : null,
         notes: parsed.data.notes,
       },
-      include: { client: { select: { id: true, name: true } } },
+      include: { client: { select: { id: true, name: true, email: true } } },
     })
 
     const parsedMetric = {
@@ -63,4 +86,3 @@ export async function POST(request: NextRequest) {
     return errorResponse('Failed to create health metric', 500)
   }
 }
-

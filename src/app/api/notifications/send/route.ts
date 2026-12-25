@@ -1,14 +1,17 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { getSession } from '@/lib/auth'
+import { getAdminScope } from '@/lib/admin-scope'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
-// POST /api/notifications/send — Create and send notification to recipients
+// POST /api/notifications/send — Create and send notification strictly to recipients in this admin's gym
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSession()
-    if (!session) {
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) {
       return errorResponse('Unauthorized. Admin access only.', 401)
+    }
+    if (!scope.gymId) {
+      return errorResponse('Please register your gym in Settings before sending notifications.', 400)
     }
 
     const { title, message, type, recipientIds } = await request.json()
@@ -16,43 +19,42 @@ export async function POST(request: NextRequest) {
       return errorResponse('Title and message are required', 422)
     }
 
-    // Determine target recipient IDs
     let finalRecipientIds: string[] = []
 
     if (!recipientIds || recipientIds.length === 0 || recipientIds.includes('ALL')) {
-      // Broadcast to all clients
       const clients = await prisma.user.findMany({
-        where: { role: 'CLIENT', isDeleted: false },
+        where: { role: 'CLIENT', isDeleted: false, gymId: scope.gymId },
         select: { id: true },
       })
       finalRecipientIds = clients.map((c) => c.id)
     } else {
-      finalRecipientIds = recipientIds
+      const scopedClients = await prisma.user.findMany({
+        where: { id: { in: recipientIds }, role: 'CLIENT', isDeleted: false, gymId: scope.gymId },
+        select: { id: true },
+      })
+      finalRecipientIds = scopedClients.map((c) => c.id)
     }
 
     if (finalRecipientIds.length === 0) {
-      return errorResponse('No recipients found to send notification to', 400)
+      return errorResponse('No eligible recipients found in your gym.', 400)
     }
 
-    // Create notification and link recipients in a database transaction
     const notification = await prisma.$transaction(async (tx) => {
       const createdNotification = await tx.notification.create({
         data: {
+          gymId: scope.gymId,
           title,
           message,
           type: type || 'GENERAL',
-          sentById: session.userId,
+          sentById: scope.adminId,
         },
       })
 
-      // Create recipient entries
-      const recipientData = finalRecipientIds.map((userId) => ({
-        notificationId: createdNotification.id,
-        userId,
-      }))
-
       await tx.notificationRecipient.createMany({
-        data: recipientData,
+        data: finalRecipientIds.map((userId) => ({
+          notificationId: createdNotification.id,
+          userId,
+        })),
       })
 
       return createdNotification

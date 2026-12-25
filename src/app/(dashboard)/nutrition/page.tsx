@@ -93,101 +93,10 @@ export default function NutritionPage() {
     })
   }
 
-  const mockNutritionLogs = [
-    {
-      id: 'mock-nut-1',
-      loggedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-      detectedFood: 'Paneer Tikka with Roti',
-      calories: 550,
-      protein: 24,
-      carbs: 45,
-      fats: 18,
-      mealType: 'LUNCH',
-      imageUrl: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?q=80&w=400',
-      client: {
-        name: 'Rahul Sharma',
-        email: 'rahul@gmail.com',
-        avatarUrl: null
-      }
-    },
-    {
-      id: 'mock-nut-2',
-      loggedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-      detectedFood: 'Oatmeal with Almonds & Banana',
-      calories: 380,
-      protein: 12,
-      carbs: 58,
-      fats: 9,
-      mealType: 'BREAKFAST',
-      imageUrl: 'https://images.unsplash.com/photo-1517881917430-e70dfb3610aa?q=80&w=400',
-      client: {
-        name: 'Rahul Sharma',
-        email: 'rahul@gmail.com',
-        avatarUrl: null
-      }
-    },
-    {
-      id: 'mock-nut-3',
-      loggedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      detectedFood: 'Quinoa Salad with Roasted Chickpeas',
-      calories: 420,
-      protein: 15,
-      carbs: 62,
-      fats: 11,
-      mealType: 'LUNCH',
-      imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?q=80&w=400',
-      client: {
-        name: 'Priya Patel',
-        email: 'priya@gmail.com',
-        avatarUrl: null
-      }
-    },
-    {
-      id: 'mock-nut-4',
-      loggedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      detectedFood: 'Protein Shake & Fruit Bowl',
-      calories: 290,
-      protein: 26,
-      carbs: 30,
-      fats: 4,
-      mealType: 'SNACK',
-      imageUrl: 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?q=80&w=400',
-      client: {
-        name: 'Priya Patel',
-        email: 'priya@gmail.com',
-        avatarUrl: null
-      }
-    },
-    {
-      id: 'mock-nut-5',
-      loggedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-      detectedFood: 'Grilled Chicken Breast with Steamed Broccoli',
-      calories: 480,
-      protein: 42,
-      carbs: 12,
-      fats: 14,
-      mealType: 'DINNER',
-      imageUrl: 'https://images.unsplash.com/photo-1532550907401-a500c9a57435?q=80&w=400',
-      client: {
-        name: 'Amit Kumar',
-        email: 'amit@gmail.com',
-        avatarUrl: null
-      }
-    }
-  ]
-
-  const rawLogs = logsRes?.data || []
-  const hasData = rawLogs.length > 0
+  const logs = logsRes?.data || []
+  const total = logsRes?.pagination?.total || 0
+  const totalPages = logsRes?.pagination?.totalPages || 1
   const clients = clientsRes?.data || []
-
-  const activeClientObj = selectedClientId !== 'ALL' ? clients.find(c => c.id === selectedClientId) : null
-  const filteredMock = activeClientObj 
-    ? mockNutritionLogs.filter(l => l.client.name.toLowerCase() === activeClientObj.name.toLowerCase())
-    : mockNutritionLogs
-
-  const logs = hasData ? rawLogs : filteredMock
-  const total = hasData ? (logsRes?.pagination?.total || 0) : filteredMock.length
-  const totalPages = hasData ? (logsRes?.pagination?.totalPages || 1) : 1
 
 
   const isClientFiltered = selectedClientId !== 'ALL'

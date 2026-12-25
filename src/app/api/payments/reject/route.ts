@@ -1,8 +1,6 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
-import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
-import { resolveActiveGymId } from '@/lib/gym-credentials'
+import { getAdminScope } from '@/lib/admin-scope'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
 import { successResponse, errorResponse } from '@/lib/api-response'
@@ -16,11 +14,14 @@ const rejectPaymentSchema = z.object({
     .max(500, 'Rejection reason is too long'),
 })
 
-// POST /api/payments/reject — Reject cash payment via shared backend
+// POST /api/payments/reject — Reject cash payment via shared backend strictly for this admin's gym
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) {
+      return errorResponse('Please register your gym in Settings before rejecting payments.', 400)
+    }
 
     const body = await request.json()
     const parsed = rejectPaymentSchema.safeParse(body)
@@ -31,21 +32,16 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const admin = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { gymId: true },
-    })
-    const activeGymId = await resolveActiveGymId(admin?.gymId)
-
     const result = await sharedAppApi.rejectCashPayment(
       parsed.data.paymentRequestId,
       parsed.data.rejectionReason,
-      session.userId
+      scope.adminId,
+      scope.gymId
     )
 
     await recordAdminAuditLog({
-      adminId: session.userId,
-      gymId: activeGymId,
+      adminId: scope.adminId,
+      gymId: scope.gymId,
       action: 'PAYMENT_REJECTED',
       entityType: 'membership_payment_request',
       entityId: parsed.data.paymentRequestId,

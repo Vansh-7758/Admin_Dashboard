@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
-import { resolveActiveGymId } from '@/lib/gym-credentials'
+import { getAdminScope } from '@/lib/admin-scope'
 import { updateMembershipPlanSchema } from '@/lib/validators/membership-plan'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse } from '@/lib/api-response'
@@ -19,16 +18,13 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) return errorResponse('No gym registered for this admin.', 400)
+    const gymId = scope.gymId
+    const session = scope.session
 
     const { id } = await params
-    const admin = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { gymId: true },
-    })
-    const gymId = await resolveActiveGymId(admin?.gymId)
-    if (!gymId) return errorResponse('No gym registered for this admin.', 400)
 
     const plan = await prisma.membershipPlan.findFirst({
       where: { id, gymId },
@@ -48,16 +44,13 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) return errorResponse('No gym registered for this admin.', 400)
+    const gymId = scope.gymId
+    const session = scope.session
 
     const { id } = await params
-    const admin = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { gymId: true },
-    })
-    const gymId = await resolveActiveGymId(admin?.gymId)
-    if (!gymId) return errorResponse('No gym registered for this admin.', 400)
 
     const existing = await prisma.membershipPlan.findFirst({
       where: { id, gymId },
@@ -115,16 +108,13 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) return errorResponse('No gym registered for this admin.', 400)
+    const gymId = scope.gymId
+    const session = scope.session
 
     const { id } = await params
-    const admin = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { gymId: true },
-    })
-    const gymId = await resolveActiveGymId(admin?.gymId)
-    if (!gymId) return errorResponse('No gym registered for this admin.', 400)
 
     const existing = await prisma.membershipPlan.findFirst({
       where: { id, gymId },

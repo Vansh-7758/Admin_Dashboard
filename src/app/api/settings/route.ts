@@ -1,65 +1,51 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
-import { RESERVED_CREDENTIAL_KEYS, resolveActiveGymId } from '@/lib/gym-credentials'
+import { getAdminScope } from '@/lib/admin-scope'
+import { RESERVED_CREDENTIAL_KEYS } from '@/lib/gym-credentials'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
-const ALLOWED_SETTINGS_KEYS = new Set([
-  'gymName',
-  'gymAddress',
-  'gymPhone',
-  'gymEmail',
-  'gymCity',
-  'gymState',
-  'gymPincode',
-  'gymLogoUrl',
-  'notificationAlerts',
-  'billingCurrency',
-])
-
-// GET /api/settings — Retrieve safe gym configuration settings (never returns secrets)
+// GET /api/settings — Return strictly this admin's own gym settings (empty defaults for new accounts)
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) {
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) {
       return errorResponse('Unauthorized. Admin access only.', 401)
     }
 
-    const settingsList = await prisma.gymSettings.findMany({
-      where: {
-        key: { notIn: Array.from(RESERVED_CREDENTIAL_KEYS) },
-      },
-    })
-
-    // Format list as a key-value record
-    const settingsRecord: Record<string, string> = {}
-    settingsList.forEach((s) => {
-      settingsRecord[s.key] = s.value
-    })
-
-    // Return defaults if empty
-    const defaults = {
-      gymName: settingsRecord.gymName || 'Vyayam AI Studio',
-      gymAddress: settingsRecord.gymAddress || 'Mumbai, Maharashtra, India',
-      gymPhone: settingsRecord.gymPhone || '+91 98765 43210',
-      notificationAlerts: settingsRecord.notificationAlerts || 'true',
-      billingCurrency: settingsRecord.billingCurrency || 'INR',
+    if (!scope.gym) {
+      return successResponse({
+        gymName: '',
+        gymAddress: '',
+        gymPhone: '',
+        notificationAlerts: 'true',
+        billingCurrency: 'INR',
+      })
     }
 
-    return successResponse(defaults)
+    return successResponse({
+      gymName: scope.gym.name || '',
+      gymAddress: scope.gym.address || '',
+      gymPhone: scope.gym.phone || '',
+      notificationAlerts: scope.gym.notificationAlerts ? 'true' : 'false',
+      billingCurrency: scope.gym.billingCurrency || 'INR',
+    })
   } catch (error) {
     console.error('GET /api/settings error:', error)
     return errorResponse('Failed to fetch settings', 500)
   }
 }
 
-// PUT /api/settings — Bulk update non-secret configuration settings
+// PUT /api/settings — Update strictly this admin's own gym settings (never modifies global or other gyms)
 export async function PUT(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) {
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) {
       return errorResponse('Unauthorized. Admin access only.', 401)
+    }
+
+    if (!scope.gymId) {
+      return errorResponse('Please register your gym first before saving gym settings.', 400)
     }
 
     const body = (await request.json()) as Record<string, unknown>
@@ -67,44 +53,73 @@ export async function PUT(request: NextRequest) {
       return errorResponse('Invalid settings payload', 422)
     }
 
-    const entries = Object.entries(body).filter(([key]) => {
-      if (RESERVED_CREDENTIAL_KEYS.has(key)) return false
-      return ALLOWED_SETTINGS_KEYS.has(key)
-    })
+    for (const key of Object.keys(body)) {
+      if (RESERVED_CREDENTIAL_KEYS.has(key)) {
+        return errorResponse('Credential keys cannot be modified via settings.', 403)
+      }
+    }
 
-    if (entries.length === 0) {
+    const updateData: Record<string, unknown> = {}
+    const updatedKeys: string[] = []
+
+    if (typeof body.gymName === 'string' && body.gymName.trim()) {
+      updateData.name = body.gymName.trim()
+      updatedKeys.push('gymName')
+    }
+    if (typeof body.gymAddress === 'string') {
+      updateData.address = body.gymAddress.trim() || null
+      updatedKeys.push('gymAddress')
+    }
+    if (typeof body.gymPhone === 'string') {
+      updateData.phone = body.gymPhone.trim() || null
+      updatedKeys.push('gymPhone')
+    }
+    if (body.notificationAlerts !== undefined) {
+      updateData.notificationAlerts =
+        body.notificationAlerts === true || body.notificationAlerts === 'true'
+      updatedKeys.push('notificationAlerts')
+    }
+    if (typeof body.billingCurrency === 'string' && body.billingCurrency.trim()) {
+      updateData.billingCurrency = body.billingCurrency.trim()
+      updatedKeys.push('billingCurrency')
+    }
+
+    if (updatedKeys.length === 0) {
       return errorResponse('No valid updatable settings fields provided', 422)
     }
 
-    // Execute bulk upsert in a database transaction
-    const updatedSettings = await prisma.$transaction(async (tx) => {
-      const promises = entries.map(([key, value]) =>
-        tx.gymSettings.upsert({
-          where: { key },
-          update: { value: String(value ?? '') },
-          create: { key, value: String(value ?? '') },
-        })
-      )
-      return Promise.all(promises)
+    const updated = await prisma.gym.update({
+      where: { id: scope.gymId },
+      data: updateData,
+      select: {
+        name: true,
+        address: true,
+        phone: true,
+        notificationAlerts: true,
+        billingCurrency: true,
+      },
     })
-
-    const admin = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { gymId: true },
-    })
-    const activeGymId = await resolveActiveGymId(admin?.gymId)
 
     await recordAdminAuditLog({
-      adminId: session.userId,
-      gymId: activeGymId,
+      adminId: scope.adminId,
+      gymId: scope.gymId,
       action: 'SETTINGS_UPDATED',
-      entityType: 'gym_settings',
-      entityId: activeGymId,
-      details: { updatedKeys: entries.map(([k]) => k) },
+      entityType: 'gym',
+      entityId: scope.gymId,
+      details: { updatedKeys },
       ipAddress: getRequestIp(request.headers),
     })
 
-    return successResponse(updatedSettings, 'Settings updated successfully')
+    return successResponse(
+      {
+        gymName: updated.name,
+        gymAddress: updated.address || '',
+        gymPhone: updated.phone || '',
+        notificationAlerts: updated.notificationAlerts ? 'true' : 'false',
+        billingCurrency: updated.billingCurrency,
+      },
+      'Settings updated successfully'
+    )
   } catch (error) {
     console.error('PUT /api/settings error:', error)
     return errorResponse('Failed to save settings', 500)

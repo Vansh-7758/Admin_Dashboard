@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
-import { resolveActiveGymId } from '@/lib/gym-credentials'
+import { getAdminScope } from '@/lib/admin-scope'
 import { createMembershipPlanSchema } from '@/lib/validators/membership-plan'
 import { seedDefaultPlansForGym } from '@/lib/default-plans'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
@@ -14,23 +13,16 @@ function serializePlan<T extends { price: unknown }>(plan: T) {
   }
 }
 
-// GET /api/membership-plans — List membership plans scoped to the admin's gym_id
+// GET /api/membership-plans — List membership plans scoped strictly to the admin's gym_id
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
 
-    const admin = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { gymId: true },
-    })
-    const gymId = await resolveActiveGymId(admin?.gymId)
-    if (!gymId) {
-      return errorResponse(
-        'No gym is registered for this deployment yet. Register your gym in Settings first.',
-        400
-      )
+    if (!scope.gymId) {
+      return successResponse([])
     }
+    const gymId = scope.gymId
 
     const includeInactive = request.nextUrl.searchParams.get('includeInactive') === 'true'
 
@@ -52,20 +44,16 @@ export async function GET(request: NextRequest) {
 // POST /api/membership-plans — Create a new gym membership plan (or seed defaults if requested)
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireAdmin(request.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
-
-    const admin = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { gymId: true },
-    })
-    const gymId = await resolveActiveGymId(admin?.gymId)
-    if (!gymId) {
+    const scope = await getAdminScope(request.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
+    if (!scope.gymId) {
       return errorResponse(
-        'No gym is registered for this deployment yet. Register your gym in Settings first.',
+        'Please register your gym in Settings before creating membership plans.',
         400
       )
     }
+    const session = scope.session
+    const gymId = scope.gymId
 
     const body = await request.json()
 

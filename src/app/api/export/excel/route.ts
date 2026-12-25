@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireAdmin } from '@/lib/auth'
+import { getAdminScope } from '@/lib/admin-scope'
 import { errorResponse } from '@/lib/api-response'
 import ExcelJS from 'exceljs'
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await requireAdmin(req.headers.get('authorization'))
-    if (!session) return errorResponse('Unauthorized. Admin access required.', 401)
+    const scope = await getAdminScope(req.headers.get('authorization'))
+    if (!scope) return errorResponse('Unauthorized. Admin access required.', 401)
 
     const { searchParams } = new URL(req.url)
     const type = searchParams.get('type') || 'members'
@@ -29,11 +29,13 @@ export async function GET(req: NextRequest) {
         { header: 'Status', key: 'status', width: 12 },
       ]
 
-      const memberships = await prisma.membership.findMany({
-        where: { isDeleted: false },
-        include: { client: { select: { name: true, email: true } } },
-        orderBy: { createdAt: 'desc' }
-      })
+      const memberships = scope.gymId
+        ? await prisma.membership.findMany({
+            where: { isDeleted: false, client: { gymId: scope.gymId } },
+            include: { client: { select: { name: true, email: true } } },
+            orderBy: { createdAt: 'desc' },
+          })
+        : []
 
       memberships.forEach(m => {
         sheet.addRow({
@@ -59,10 +61,12 @@ export async function GET(req: NextRequest) {
         { header: 'Joined Date', key: 'createdAt', width: 15 },
       ]
 
-      const members = await prisma.user.findMany({
-        where: { role: 'CLIENT', isDeleted: false },
-        orderBy: { createdAt: 'desc' }
-      })
+      const members = scope.gymId
+        ? await prisma.user.findMany({
+            where: { role: 'CLIENT', isDeleted: false, gymId: scope.gymId },
+            orderBy: { createdAt: 'desc' },
+          })
+        : []
 
       members.forEach(u => {
         sheet.addRow({
