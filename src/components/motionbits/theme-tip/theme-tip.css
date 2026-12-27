@@ -1,0 +1,112 @@
+/* Theme Tip. Maps MotionBits tokens to the app's existing light/dark theme tokens
+   so Vyayam AI keeps its exact palette while playing the 90° pivot clip transition.
+   Only clip-path, opacity and transform animate. */
+
+.tip-scope {
+  position: relative;
+  background: var(--tip-ground);
+  color: var(--tip-fg);
+}
+.tip-scope[data-theme="light"] {
+  --tip-ground: var(--color-paper, var(--background));
+  --tip-fg: var(--color-pine, var(--foreground));
+  --tip-muted: color-mix(in srgb, var(--tip-fg) 72%, var(--tip-ground));
+  --tip-line: color-mix(in srgb, var(--tip-fg) 20%, transparent);
+  --tip-soft: color-mix(in srgb, var(--tip-fg) 7%, transparent);
+  --tip-accent: var(--color-deep, var(--primary));
+}
+.tip-scope[data-theme="dark"] {
+  --tip-ground: var(--color-pine, var(--background));
+  --tip-fg: var(--color-paper, var(--foreground));
+  --tip-muted: color-mix(in srgb, var(--tip-fg) 68%, var(--tip-ground));
+  --tip-line: color-mix(in srgb, var(--tip-fg) 16%, transparent);
+  --tip-soft: color-mix(in srgb, var(--tip-fg) 8%, transparent);
+  --tip-accent: var(--color-mint, var(--primary));
+}
+
+.tip-toggle {
+  position: relative;
+  display: inline-grid;
+  width: var(--tip-toggle, 40px);
+  height: var(--tip-toggle, 40px);
+  flex: none;
+  place-items: center;
+  border: 1.5px solid color-mix(in srgb, var(--tip-fg) 55%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tip-fg);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-out, ease-out), background-color 0.15s ease, border-color 0.15s ease;
+}
+.tip-toggle:hover {
+  background: var(--tip-soft);
+  border-color: var(--tip-fg);
+}
+.tip-toggle:active {
+  transform: scale(0.92);
+}
+.tip-toggle:focus-visible {
+  outline: 2px solid var(--tip-accent);
+  outline-offset: 4px;
+}
+.tip-icon {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+}
+.tip-scope[data-theme="light"] .tip-moon,
+.tip-scope[data-theme="dark"] .tip-sun {
+  opacity: 0;
+}
+/* The incoming icon turns in on its corner while the block is still moving, so
+   the toggle lands with the new theme already in hand. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-tip="tip"] .tip-scope[data-theme="dark"] .tip-moon,
+  html[data-tip="tip"] .tip-scope[data-theme="light"] .tip-sun {
+    animation: tip-icon-in 0.5s cubic-bezier(0.34, 1.5, 0.64, 1) 0.22s backwards;
+  }
+}
+@keyframes tip-icon-in {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.5);
+  }
+}
+
+.tip-dot {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--tip-accent);
+  box-shadow: 0 0 0 2px var(--card, var(--tip-ground));
+  pointer-events: none;
+}
+
+/* The block is the incoming theme's snapshot under a moving clip, so the old and
+   new images must neither crossfade nor blend. */
+html[data-tip]::view-transition-group(*) {
+  animation: none;
+}
+html[data-tip]::view-transition-image-pair(*) {
+  isolation: auto;
+}
+html[data-tip]::view-transition-old(*),
+html[data-tip]::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-tip]::view-transition-old(mb-tip-dot) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip-toggle {
+    transition: none;
+  }
+  .tip-toggle:active {
+    transform: none;
+  }
+}

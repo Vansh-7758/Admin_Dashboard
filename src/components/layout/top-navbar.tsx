@@ -5,15 +5,13 @@ import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { useTheme } from 'next-themes'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { ThemeTipToggle } from '@/components/motionbits/theme-tip'
 import { useSession, useLogout } from '@/hooks/use-auth'
 import {
   Bell,
   Search,
-  Moon,
-  Sun,
   Dumbbell,
   LogOut,
   LayoutDashboard,
@@ -32,7 +30,6 @@ import {
 
 export function TopNavbar() {
   const pathname = usePathname()
-  const { theme, setTheme } = useTheme()
   const { data: user } = useSession()
   const logoutMutation = useLogout()
   const [mounted, setMounted] = useState(false)
@@ -167,22 +164,11 @@ export function TopNavbar() {
             )}
           </div>
 
-          {/* Theme Toggle */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-full"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            aria-label="Toggle theme"
-          >
-            {!mounted ? (
-              <div className="h-[17px] w-[17px] md:h-[18px] md:w-[18px]" />
-            ) : theme === 'dark' ? (
-              <Sun className="h-[17px] w-[17px] md:h-[18px] md:w-[18px]" />
-            ) : (
-              <Moon className="h-[17px] w-[17px] md:h-[18px] md:w-[18px]" />
-            )}
-          </Button>
+          {/* Theme Toggle (MotionBits ThemeTip 90° pivot transition) */}
+          <ThemeTipToggle
+            label="Toggle dark theme"
+            className="[--tip-toggle:32px] sm:[--tip-toggle:36px] md:[--tip-toggle:38px]"
+          />
 
           {/* Notifications */}
           <Link href="/notifications">
