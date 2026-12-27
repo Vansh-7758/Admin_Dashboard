@@ -4,6 +4,7 @@ import { jwtVerify } from 'jose'
 
 const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/auth/register', '/api/cron']
 const STATIC_PREFIXES = ['/_next', '/favicon.ico', '/images', '/icons']
+const STATIC_ASSET_REGEX = /\.(?:png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|css|js|map)$/i
 
 function getSecretKey(): Uint8Array {
   const secret = process.env.JWT_SECRET
@@ -14,8 +15,11 @@ function getSecretKey(): Uint8Array {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // Allow static assets
-  if (STATIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+  // Allow static assets (including root public images like /login-hero.jpg & /vyayam-logo.jpg)
+  if (
+    STATIC_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
+    STATIC_ASSET_REGEX.test(pathname)
+  ) {
     return NextResponse.next()
   }
 
@@ -68,5 +72,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:jpg|jpeg|png|gif|svg|webp|ico)$).*)',
+  ],
 }
