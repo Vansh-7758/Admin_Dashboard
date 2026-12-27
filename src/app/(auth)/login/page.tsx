@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dumbbell, Eye, EyeOff, Sparkles, Activity } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 
 export default function LoginPage() {
@@ -98,71 +98,42 @@ export default function LoginPage() {
 
   return (
     <div className="flex flex-col md:flex-row w-full h-screen overflow-hidden bg-background">
-      {/* Left Section: Visual / Pattern */}
-      <div className="relative hidden md:flex md:w-1/2 bg-gradient-to-tr from-primary to-accent overflow-hidden flex-col justify-between p-12">
-        {/* Background Decorative Circles */}
-        <div className="absolute top-0 right-0 -mr-24 -mt-24 w-96 h-96 rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute bottom-0 left-0 -ml-24 -mb-24 w-96 h-96 rounded-full bg-secondary/20 blur-3xl" />
+      {/* Left Section: Editorial Studio Photography with subtle slow-zoom motion */}
+      <div className="relative hidden md:flex md:w-1/2 bg-[#0b0b0e] overflow-hidden flex-col justify-between p-12 select-none">
+        {/* Full-bleed Hero Image */}
+        <img
+          src="/login-hero.jpg"
+          alt="Vyayam AI modern strength studio"
+          className="absolute inset-0 h-full w-full object-cover object-center animate-ken-burns"
+        />
+
+        {/* Editorial Scrim Overlay for crisp typography */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/45" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/35 via-transparent to-black/25" />
 
         {/* Branding */}
-        <div className="relative z-10">
-          <div className="flex items-center gap-2">
-            <div className="w-10 h-10 rounded-xl overflow-hidden border border-white/30 shrink-0">
-              <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
-            </div>
-            <span className="font-display text-xl font-bold text-white tracking-tight">Vyayam AI</span>
+        <div className="relative z-10 flex items-center gap-3 animate-fade-in">
+          <div className="w-10 h-10 rounded-xl overflow-hidden border border-white/25 shadow-lg shrink-0">
+            <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
+          </div>
+          <div className="flex flex-col">
+            <span className="font-display text-lg font-bold text-white tracking-tight leading-none">Vyayam AI</span>
+            <span className="text-[10px] font-medium text-white/65 tracking-[0.2em] uppercase mt-1">Owner Portal</span>
           </div>
         </div>
 
-        {/* Graphic Mockup Area */}
-        <div className="relative z-10 flex-grow flex items-center justify-center p-6">
-          <div className="w-full max-w-sm bg-white/10 backdrop-blur-lg rounded-2xl p-6 border border-white/20 shadow-2xl space-y-5">
-            <div className="flex justify-between items-center">
-              <span className="text-[10px] font-bold tracking-widest text-white/80 uppercase flex items-center gap-1.5">
-                <Sparkles className="h-3 w-3 text-emerald-400" />
-                AI Health Analytics
-              </span>
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse-glow" />
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center border border-white/25">
-                  <Activity className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-white">Marcus Sterling</p>
-                  <p className="text-xs text-white/60">Target: 82.5 kg</p>
-                </div>
-              </div>
-
-              <div className="pt-2">
-                <div className="flex justify-between text-xs text-white/80 mb-1">
-                  <span>Health Index</span>
-                  <span>92%</span>
-                </div>
-                <div className="h-1.5 bg-white/20 rounded-full overflow-hidden">
-                  <div className="h-full bg-gradient-to-r from-emerald-400 to-teal-300 w-[92%]" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2 text-xs text-white/80">
-                <div className="bg-white/5 rounded-lg p-2.5 border border-white/5">
-                  <p className="text-[10px] text-white/40 uppercase font-semibold">Active Cal</p>
-                  <p className="text-xs font-bold mt-0.5 text-emerald-300">2.1k Kcal</p>
-                </div>
-                <div className="bg-white/5 rounded-lg p-2.5 border border-white/5">
-                  <p className="text-[10px] text-white/40 uppercase font-semibold">Daily Steps</p>
-                  <p className="text-xs font-bold mt-0.5 text-teal-300">12.4k</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer Text */}
-        <div className="relative z-10 text-white/60 text-xs">
-          <p>© {new Date().getFullYear()} Vyayam AI. Executive Wellness Intelligence.</p>
+        {/* Bottom Editorial Statement */}
+        <div className="relative z-10 max-w-md space-y-5 animate-fade-in">
+          <div className="h-[2px] w-12 rounded-full bg-[#E8E840]" />
+          <h2 className="text-4xl lg:text-[2.6rem] font-bold text-white tracking-tight leading-[1.1]">
+            Built for modern<br />gym operators.
+          </h2>
+          <p className="text-sm text-white/75 leading-relaxed max-w-sm">
+            Memberships, trainer allocations, cash approvals, and daily operations — all in one calm workspace.
+          </p>
+          <p className="pt-4 text-[11px] text-white/45 tracking-wide">
+            © {new Date().getFullYear()} Vyayam AI. All rights reserved.
+          </p>
         </div>
       </div>
 
