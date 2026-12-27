@@ -1,11 +1,24 @@
 import { z } from 'zod'
 
+const ALLOWED_LEGACY_LOGIN_EMAILS = new Set(['admin@gymadmin.com'])
+
+export function isAllowedLoginEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase()
+  return (
+    normalized.endsWith('@gmail.com') ||
+    ALLOWED_LEGACY_LOGIN_EMAILS.has(normalized)
+  )
+}
+
 export const loginSchema = z.object({
   email: z
     .string()
     .trim()
     .min(1, 'Email is required')
-    .email('Please enter a valid email address'),
+    .email('Please enter a valid email address')
+    .refine(isAllowedLoginEmail, {
+      message: 'Please sign in with an official @gmail.com email address',
+    }),
   password: z
     .string()
     .min(6, 'Password must be at least 6 characters'),
