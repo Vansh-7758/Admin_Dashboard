@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, Check, X } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 
 export default function LoginPage() {
@@ -35,6 +35,15 @@ export default function LoginPage() {
     resolver: zodResolver(registerSchema),
     defaultValues: { name: '', email: '', password: '' },
   })
+
+  const regPasswordValue = registerForm.watch('password') || ''
+  const passwordChecks = [
+    { label: 'Minimum 8 characters', ok: regPasswordValue.length >= 8 },
+    { label: '1 lowercase letter (a-z)', ok: /[a-z]/.test(regPasswordValue) },
+    { label: '1 uppercase letter (A-Z)', ok: /[A-Z]/.test(regPasswordValue) },
+    { label: '1 number (0-9)', ok: /[0-9]/.test(regPasswordValue) },
+    { label: '1 special character (!@#$...)', ok: /[^A-Za-z0-9]/.test(regPasswordValue) },
+  ]
 
   const onSubmit = async (data: LoginInput) => {
     setIsLoading(true)
@@ -163,11 +172,11 @@ export default function LoginPage() {
               {mode === 'login' ? (
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="email">Email</Label>
+                    <Label htmlFor="email">Official Email</Label>
                     <Input
                       id="email"
                       type="email"
-                      placeholder="admin@gymadmin.com"
+                      placeholder="yourname@gmail.com"
                       autoComplete="email"
                       autoCapitalize="none"
                       autoCorrect="off"
@@ -232,11 +241,11 @@ export default function LoginPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="reg-email">Email</Label>
+                    <Label htmlFor="reg-email">Official Gmail Address</Label>
                     <Input
                       id="reg-email"
                       type="email"
-                      placeholder="owner@gym.com"
+                      placeholder="yourname@gmail.com"
                       autoComplete="email"
                       autoCapitalize="none"
                       autoCorrect="off"
@@ -252,7 +261,7 @@ export default function LoginPage() {
                       <Input
                         id="reg-password"
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="Min 8 chars (A-Z, a-z, 0-9)"
+                        placeholder="Min 8 chars, Aa1@"
                         autoComplete="new-password"
                         error={registerForm.formState.errors.password?.message}
                         {...registerForm.register('password')}
@@ -269,6 +278,23 @@ export default function LoginPage() {
                         )}
                       </button>
                     </div>
+                    <ul className="mt-2 grid grid-cols-1 gap-1 rounded-lg border border-border/40 bg-background/40 p-2.5 text-[11px]">
+                      {passwordChecks.map((rule) => (
+                        <li
+                          key={rule.label}
+                          className={`flex items-center gap-1.5 transition-colors ${
+                            rule.ok ? 'text-emerald-500 font-medium' : 'text-muted-foreground'
+                          }`}
+                        >
+                          {rule.ok ? (
+                            <Check className="h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <X className="h-3.5 w-3.5 shrink-0 opacity-50" />
+                          )}
+                          <span>{rule.label}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
 
                   <Button type="submit" className="w-full bg-primary hover:bg-primary/90 mt-2" isLoading={isLoading}>
