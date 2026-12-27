@@ -3,15 +3,17 @@ import type { NextRequest } from 'next/server'
 import { jwtVerify } from 'jose'
 
 const PUBLIC_PATHS = [
+  '/',
   '/login',
   '/reset-password',
+  '/api/contact',
   '/api/auth/login',
   '/api/auth/register',
   '/api/auth/forgot-password',
   '/api/auth/reset-password',
   '/api/cron',
 ]
-const STATIC_PREFIXES = ['/_next', '/favicon.ico', '/images', '/icons']
+const STATIC_PREFIXES = ['/_next', '/favicon.ico', '/images', '/icons', '/assets']
 const STATIC_ASSET_REGEX = /\.(?:png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|css|js|map)$/i
 
 function getSecretKey(): Uint8Array {

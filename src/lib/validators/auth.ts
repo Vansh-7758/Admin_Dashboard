@@ -65,7 +65,30 @@ export const resetPasswordSchema = z.object({
   password: passwordComplexitySchema,
 })
 
+export const contactSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Name must be at least 2 characters'),
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Email is required')
+    .email('Please enter a valid email address'),
+  phone: z.string().trim().optional(),
+  subject: z
+    .string()
+    .trim()
+    .min(3, 'Subject must be at least 3 characters'),
+  message: z
+    .string()
+    .trim()
+    .min(10, 'Message must be at least 10 characters')
+    .max(2000, 'Message is too long'),
+})
+
 export type LoginInput = z.infer<typeof loginSchema>
 export type RegisterInput = z.infer<typeof registerSchema>
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>
+export type ContactInput = z.infer<typeof contactSchema>
