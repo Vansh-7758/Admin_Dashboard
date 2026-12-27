@@ -14,7 +14,6 @@ import {
   IndianRupee,
   TrendingUp,
   Activity,
-  Sparkles,
   Zap,
   Calendar,
   UserPlus,
@@ -63,9 +62,8 @@ export default function DashboardPage() {
           <span>Active Command Mode</span>
         </div>
         <div className="max-w-xl space-y-2">
-          <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-foreground tracking-tight flex items-center gap-2 flex-wrap">
-            <span>Vyayam AI Operations Center</span>
-            <Sparkles className="h-5 w-5 text-amber-400 animate-spin shrink-0" style={{ animationDuration: '4s' }} />
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">
+            Vyayam AI Operations Center
           </h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
             Coaching allocations, membership contracts, system analytics, and AI recommendations synchronizing live.

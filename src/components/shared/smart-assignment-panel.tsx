@@ -7,7 +7,7 @@ import { useCreateAllocation } from '@/hooks/use-allocations'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
-import { Sparkles, BrainCircuit, UserCheck } from 'lucide-react'
+import { Users, BrainCircuit, UserCheck } from 'lucide-react'
 
 export function SmartAssignmentPanel() {
   const { toast } = useToast()
@@ -113,7 +113,7 @@ export function SmartAssignmentPanel() {
         {/* Real Gym Pairing Suggestions */}
         <div className="space-y-3 pt-3 border-t border-border/40">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-            <Sparkles className="h-4 w-4 text-amber-400" />
+            <Users className="h-4 w-4 text-primary" />
             <span>Suggested Pairings</span>
           </div>
           {suggestions.length > 0 ? (
