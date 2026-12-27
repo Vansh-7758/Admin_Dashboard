@@ -6,7 +6,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { queryKeys } from '@/lib/query-keys'
-import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from '@/lib/validators/auth'
+import {
+  loginSchema,
+  registerSchema,
+  forgotPasswordSchema,
+  type LoginInput,
+  type RegisterInput,
+  type ForgotPasswordInput,
+} from '@/lib/validators/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -18,9 +25,10 @@ export default function LoginPage() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const { toast } = useToast()
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login')
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [forgotMessage, setForgotMessage] = useState<string | null>(null)
 
   const {
     register,
@@ -35,6 +43,35 @@ export default function LoginPage() {
     resolver: zodResolver(registerSchema),
     defaultValues: { name: '', email: '', password: '' },
   })
+
+  const forgotForm = useForm<ForgotPasswordInput>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: '' },
+  })
+
+  const onForgotSubmit = async (data: ForgotPasswordInput) => {
+    setIsLoading(true)
+    setForgotMessage(null)
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      const result = await res.json()
+      if (!res.ok) {
+        toast({ title: 'Reset Request Failed', description: result.message, variant: 'error' })
+        return
+      }
+      setForgotMessage(result.message || 'If an account exists for that email, a reset link has been sent.')
+      toast({ title: 'Reset Link Requested', description: result.message, variant: 'success' })
+      forgotForm.reset()
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong. Please try again.', variant: 'error' })
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   const regPasswordValue = registerForm.watch('password') || ''
   const passwordChecks = [
@@ -160,12 +197,18 @@ export default function LoginPage() {
           <Card className="w-full glass-card border-border/40 shadow-xl bg-card/60 backdrop-blur-xl">
             <CardHeader className="text-center pb-4">
               <CardTitle className="text-xl font-bold">
-                {mode === 'login' ? 'Sign in to Executive Portal' : 'Create Admin Account'}
+                {mode === 'login'
+                  ? 'Sign in to Executive Portal'
+                  : mode === 'register'
+                    ? 'Create Admin Account'
+                    : 'Reset Password'}
               </CardTitle>
               <CardDescription>
                 {mode === 'login'
                   ? 'Enter your credentials to access the admin dashboard'
-                  : 'Register a new gym owner/admin account'}
+                  : mode === 'register'
+                    ? 'Register a new gym owner/admin account'
+                    : 'Enter your official email to receive a password reset link'}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -187,7 +230,19 @@ export default function LoginPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="password">Password</Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="password">Password</Label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForgotMessage(null)
+                          setMode('forgot')
+                        }}
+                        className="text-xs text-primary hover:underline font-medium"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
                     <div className="relative">
                       <Input
                         id="password"
@@ -226,7 +281,7 @@ export default function LoginPage() {
                     </button>
                   </p>
                 </form>
-              ) : (
+              ) : mode === 'register' ? (
                 <form onSubmit={registerForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="reg-name">Full Name</Label>
@@ -309,6 +364,47 @@ export default function LoginPage() {
                       className="text-primary hover:underline font-medium"
                     >
                       Sign in
+                    </button>
+                  </p>
+                </form>
+              ) : (
+                <form onSubmit={forgotForm.handleSubmit(onForgotSubmit)} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="forgot-email">Official Email</Label>
+                    <Input
+                      id="forgot-email"
+                      type="email"
+                      placeholder="yourname@gmail.com"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      error={forgotForm.formState.errors.email?.message}
+                      {...forgotForm.register('email')}
+                    />
+                  </div>
+
+                  {forgotMessage && (
+                    <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-500">
+                      {forgotMessage}
+                    </div>
+                  )}
+
+                  <Button type="submit" className="w-full bg-primary hover:bg-primary/90 mt-2" isLoading={isLoading}>
+                    Send Reset Link
+                  </Button>
+
+                  <p className="text-center text-xs text-muted-foreground mt-4">
+                    Remembered your password?{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotMessage(null)
+                        setMode('login')
+                      }}
+                      className="text-primary hover:underline font-medium"
+                    >
+                      Back to Sign in
                     </button>
                   </p>
                 </form>
