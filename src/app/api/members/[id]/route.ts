@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { getAdminScope } from '@/lib/admin-scope'
 import { updateMemberSchema } from '@/lib/validators/member'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
+import { syncUserProfileFromShared } from '@/lib/profile-sync'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
@@ -20,9 +21,10 @@ export async function GET(
     const member = await prisma.user.findFirst({
       where: { id, role: 'CLIENT', isDeleted: false, gymId: scope.gymId },
       select: {
-        id: true, memberId: true, name: true, email: true, phone: true, gender: true,
+        id: true, memberId: true, gymId: true, name: true, email: true, phone: true, gender: true,
         dateOfBirth: true, address: true, role: true, heightCm: true,
-        weightKg: true, status: true, avatarUrl: true, createdAt: true, updatedAt: true,
+        weightKg: true, goals: true, dietaryPreference: true,
+        status: true, avatarUrl: true, createdAt: true, updatedAt: true,
         memberships: {
           where: { isDeleted: false },
           orderBy: { createdAt: 'desc' },
@@ -34,8 +36,13 @@ export async function GET(
         clientAllocations: {
           where: { isActive: true },
           select: {
-            id: true, allocatedAt: true,
-            trainer: { select: { id: true, memberId: true, name: true, email: true, specialization: true } },
+            id: true, gymId: true, allocatedAt: true,
+            trainer: {
+              select: {
+                id: true, memberId: true, gymId: true, name: true, email: true,
+                phone: true, specialization: true, experience: true, bio: true, avatarUrl: true,
+              },
+            },
           },
         },
         healthMetrics: {
@@ -59,20 +66,27 @@ export async function GET(
 
     if (!member) return errorResponse('Member not found', 404)
 
-    // Retrieve latest global profile from shared app without overwriting local records
-    const sharedProfile = member.memberId
-      ? await sharedAppApi.getMemberProfile(member.memberId, scope.gymId)
-      : null
+    // Sync latest mobile profile edits into Admin DB & response (non-throwing)
+    const syncedMember = await syncUserProfileFromShared(member, scope.gymId)
+
+    // Also sync assigned trainer's latest mobile avatar/profile when present
+    const syncedAllocations = await Promise.all(
+      syncedMember.clientAllocations.map(async (alloc) => {
+        if (!alloc.trainer) return alloc
+        const trainerGymScope = alloc.trainer.gymId || alloc.gymId || scope.gymId
+        const syncedTrainer = await syncUserProfileFromShared(alloc.trainer, trainerGymScope)
+        return {
+          ...alloc,
+          isCrossGym:
+            !alloc.trainer.gymId || !member.gymId || alloc.trainer.gymId !== member.gymId,
+          trainer: syncedTrainer,
+        }
+      })
+    )
 
     return successResponse({
-      ...member,
-      ...(sharedProfile && {
-        name: sharedProfile.name ?? member.name,
-        phone: sharedProfile.phone ?? member.phone,
-        avatarUrl: sharedProfile.avatarUrl ?? member.avatarUrl,
-        heightCm: sharedProfile.heightCm ?? member.heightCm,
-        weightKg: sharedProfile.weightKg ?? member.weightKg,
-      }),
+      ...syncedMember,
+      clientAllocations: syncedAllocations,
     })
   } catch (error) {
     console.error('GET /api/members/[id] error:', error)
@@ -112,11 +126,13 @@ export async function PUT(
       where: { id },
       data: {
         ...data,
+        avatarUrl: data.avatarUrl === '' ? null : data.avatarUrl,
         dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined,
       },
       select: {
         id: true, memberId: true, name: true, email: true, phone: true, gender: true,
-        status: true, heightCm: true, weightKg: true, updatedAt: true,
+        address: true, status: true, heightCm: true, weightKg: true,
+        goals: true, dietaryPreference: true, avatarUrl: true, updatedAt: true,
       },
     })
 

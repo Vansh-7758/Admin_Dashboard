@@ -36,6 +36,8 @@ export const updateTrainerSchema = z.object({
     .optional()
     .or(z.nan())
     .transform((v) => (Number.isNaN(v) ? undefined : v)),
+  bio: z.string().max(2000).optional().or(z.literal('')),
+  avatarUrl: z.string().max(2000).nullable().optional().or(z.literal('')),
   status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']).optional(),
 })
 

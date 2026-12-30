@@ -13,8 +13,11 @@ export interface SharedMemberProfile {
   avatarUrl?: string | null
   specialization?: string | null
   experience?: number | null
+  bio?: string | null
   heightCm?: number | null
   weightKg?: number | null
+  goals?: string | null
+  dietaryPreference?: string | null
   associatedGymId?: string | null
   activeMembership?: {
     planName?: string
@@ -439,11 +442,76 @@ function unwrapMemberProfile(
             : null
   ) as Record<string, unknown> | null
 
+  const pickString = (...keys: string[]): string | null | undefined => {
+    for (const key of keys) {
+      if (!(key in candidate)) continue
+      const val = candidate[key]
+      if (typeof val === 'string') {
+        const trimmed = val.trim()
+        return trimmed.length > 0 ? trimmed : null
+      }
+      if (val === null) return null
+    }
+    return undefined
+  }
+
+  const pickNumber = (...keys: string[]): number | null | undefined => {
+    for (const key of keys) {
+      if (!(key in candidate)) continue
+      const val = candidate[key]
+      if (val === null || val === '') return null
+      const num = typeof val === 'number' ? val : Number(val)
+      if (Number.isFinite(num)) return num
+    }
+    return undefined
+  }
+
+  const normalizeGoals = (): string | null | undefined => {
+    const keys = ['goals', 'fitnessGoals', 'fitness_goals', 'fitnessGoal', 'fitness_goal', 'goal']
+    for (const key of keys) {
+      if (!(key in candidate)) continue
+      const val = candidate[key]
+      if (val === null) return null
+      if (typeof val === 'string') {
+        const trimmed = val.trim()
+        return trimmed.length > 0 ? trimmed : null
+      }
+      if (Array.isArray(val)) {
+        const joined = val.map((item) => String(item).trim()).filter(Boolean).join(', ')
+        return joined.length > 0 ? joined : null
+      }
+    }
+    return undefined
+  }
+
+  const avatarUrl = pickString('avatarUrl', 'avatar_url', 'photoUrl', 'photo_url', 'profileImage', 'profile_image')
+  const phone = pickString('phone', 'phoneNumber', 'phone_number')
+  const dateOfBirth = pickString('dateOfBirth', 'date_of_birth', 'dob')
+  const address = pickString('address')
+  const specialization = pickString('specialization', 'specialty')
+  const bio = pickString('bio', 'about', 'trainerBio', 'trainer_bio')
+  const dietaryPreference = pickString('dietaryPreference', 'dietary_preference', 'dietPreference', 'diet_preference')
+  const goals = normalizeGoals()
+  const experience = pickNumber('experience', 'experienceYears', 'experience_years', 'yearsOfExperience', 'years_of_experience')
+  const heightCm = pickNumber('heightCm', 'height_cm', 'height')
+  const weightKg = pickNumber('weightKg', 'weight_kg', 'weight')
+
   return {
     ...(candidate as unknown as SharedMemberProfile),
     memberId: resolvedMemberId,
     role: rawRole as 'TRAINER' | 'CLIENT',
     status: rawStatus as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED',
+    ...(phone !== undefined && { phone }),
+    ...(dateOfBirth !== undefined && { dateOfBirth }),
+    ...(address !== undefined && { address }),
+    ...(avatarUrl !== undefined && { avatarUrl }),
+    ...(specialization !== undefined && { specialization }),
+    ...(experience !== undefined && { experience: experience === null ? null : Math.round(experience) }),
+    ...(bio !== undefined && { bio }),
+    ...(heightCm !== undefined && { heightCm }),
+    ...(weightKg !== undefined && { weightKg }),
+    ...(goals !== undefined && { goals }),
+    ...(dietaryPreference !== undefined && { dietaryPreference }),
     associatedGymId,
     activeMembership: rawMembership
       ? {

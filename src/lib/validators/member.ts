@@ -55,6 +55,9 @@ export const updateMemberSchema = z.object({
     .optional()
     .or(z.nan())
     .transform((v) => (Number.isNaN(v) ? undefined : v)),
+  goals: z.string().max(1000).optional().or(z.literal('')),
+  dietaryPreference: z.string().max(100).optional().or(z.literal('')),
+  avatarUrl: z.string().max(2000).nullable().optional().or(z.literal('')),
   status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']).optional(),
 })
 

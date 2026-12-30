@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { PageHeader } from '@/components/layout/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Button } from '@/components/ui/button'
@@ -150,6 +151,8 @@ export default function MembersPage() {
       address: member.address || '',
       heightCm: member.heightCm || undefined,
       weightKg: member.weightKg || undefined,
+      goals: member.goals || '',
+      dietaryPreference: member.dietaryPreference || '',
       status: member.status,
     })
     setIsEditOpen(true)
@@ -162,12 +165,16 @@ export default function MembersPage() {
 
   const exportCsv = () => {
     if (!membersRes?.data) return
-    const headers = ['Name', 'Email', 'Phone', 'Gender', 'Status', 'Joined Date']
+    const headers = ['Name', 'Email', 'Phone', 'Gender', 'Height (cm)', 'Weight (kg)', 'Goals', 'Dietary Preference', 'Status', 'Joined Date']
     const rows = membersRes.data.map(m => [
       m.name,
       m.email,
       m.phone || '',
       m.gender || '',
+      m.heightCm ?? '',
+      m.weightKg ?? '',
+      (m.goals || '').replaceAll(',', ' '),
+      m.dietaryPreference || '',
       m.status,
       formatDate(m.createdAt),
     ])
@@ -269,10 +276,10 @@ export default function MembersPage() {
             return (
               <div key={member.id} className="glass-card rounded-xl p-4 md:p-6 flex flex-col gap-4 animate-fade-in">
                 <div className="flex justify-between items-start gap-2">
-                  <div className="flex gap-3 md:gap-4 min-w-0 flex-1">
-                    <Avatar fallback={member.name} size="md" src={member.avatarUrl} className="ring-2 ring-primary/10 shrink-0" />
+                  <Link href={`/members/${member.id}`} className="flex gap-3 md:gap-4 min-w-0 flex-1 group">
+                    <Avatar fallback={member.name} size="md" src={member.avatarUrl} className="ring-2 ring-primary/10 group-hover:ring-primary/40 transition-all shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-base font-bold text-foreground leading-tight truncate">{member.name}</h3>
+                      <h3 className="text-base font-bold text-foreground leading-tight truncate group-hover:text-primary transition-colors">{member.name}</h3>
                       <p className="text-xs text-muted-foreground truncate max-w-full md:max-w-[150px]">{member.email}</p>
                       <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                         <span className={cn(
@@ -284,10 +291,12 @@ export default function MembersPage() {
                         )}>
                           {planName}
                         </span>
-                        <span className="text-[10px] text-muted-foreground font-mono">ID: #{member.id.slice(-5).toUpperCase()}</span>
+                        <span className="text-[10px] text-muted-foreground font-mono">
+                          {member.memberId ? member.memberId : `ID: #${member.id.slice(-5).toUpperCase()}`}
+                        </span>
                       </div>
                     </div>
-                  </div>
+                  </Link>
 
                   <div className="flex items-center gap-1 shrink-0">
                     <Button variant="ghost" size="icon" onClick={() => handleEditClick(member)} title="Edit" className="h-8 w-8 rounded-full hover:bg-primary/10">
@@ -298,6 +307,29 @@ export default function MembersPage() {
                     </Button>
                   </div>
                 </div>
+
+                {(member.phone || member.heightCm || member.weightKg || member.goals || member.dietaryPreference) && (
+                  <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+                    {member.phone && (
+                      <span className="px-2 py-0.5 rounded-md bg-muted/40 border border-border/40">{member.phone}</span>
+                    )}
+                    {(member.heightCm || member.weightKg) && (
+                      <span className="px-2 py-0.5 rounded-md bg-muted/40 border border-border/40 font-mono">
+                        {member.heightCm ? `${member.heightCm}cm` : '—'} / {member.weightKg ? `${member.weightKg}kg` : '—'}
+                      </span>
+                    )}
+                    {member.dietaryPreference && (
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 font-medium">
+                        {member.dietaryPreference}
+                      </span>
+                    )}
+                    {member.goals && (
+                      <span className="px-2 py-0.5 rounded-md bg-primary/10 border border-primary/20 text-primary font-medium truncate max-w-full">
+                        Goal: {member.goals}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-4 pt-3 border-t border-border/40">
                   <div>
@@ -448,6 +480,16 @@ export default function MembersPage() {
                   error={editForm.formState.errors.weightKg?.message as any}
                   {...editForm.register('weightKg', { valueAsNumber: true })}
                 />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-goals">Fitness Goals</Label>
+                <Input id="edit-goals" placeholder="e.g. Muscle Gain, Fat Loss" error={editForm.formState.errors.goals?.message as any} {...editForm.register('goals')} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-diet">Dietary Preference</Label>
+                <Input id="edit-diet" placeholder="e.g. Vegetarian, High Protein" error={editForm.formState.errors.dietaryPreference?.message as any} {...editForm.register('dietaryPreference')} />
               </div>
             </div>
             <div className="space-y-2">

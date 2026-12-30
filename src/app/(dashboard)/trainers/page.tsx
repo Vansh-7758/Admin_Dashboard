@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/shared/empty-state'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Table,
@@ -37,6 +38,7 @@ import {
 } from '@/lib/validators/trainer'
 import {
   useTrainers,
+  useTrainer,
   useCreateTrainer,
   useUpdateTrainer,
   useDeleteTrainer,
@@ -50,6 +52,9 @@ import {
   Trash2,
   Award,
   BookOpen,
+  Eye,
+  Phone,
+  Mail,
 } from 'lucide-react'
 
 const statusBadge = (status: string) => {
@@ -74,13 +79,17 @@ export default function TrainersPage() {
   const updateTrainerMutation = useUpdateTrainer()
   const deleteTrainerMutation = useDeleteTrainer()
 
-  // Selected trainer for Edit/Delete
+  // Selected trainer for View/Edit/Delete
   const [selectedTrainer, setSelectedTrainer] = useState<any>(null)
-  
+  const [viewTrainerId, setViewTrainerId] = useState<string | null>(null)
+  const { data: viewTrainerRes, isLoading: viewTrainerLoading } = useTrainer(viewTrainerId || '')
+  const viewedTrainer = viewTrainerRes?.data as any
+
   // Modal visibility states
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [isViewOpen, setIsViewOpen] = useState(false)
 
   // React Hook Form for Recruit by Member ID
   const addForm = useForm<any>({
@@ -150,9 +159,16 @@ export default function TrainersPage() {
       phone: trainer.phone || '',
       specialization: trainer.specialization || '',
       experience: trainer.experience || undefined,
+      bio: trainer.bio || '',
       status: trainer.status,
     })
     setIsEditOpen(true)
+  }
+
+  const handleViewClick = (trainer: any) => {
+    setViewTrainerId(trainer.id)
+    setSelectedTrainer(trainer)
+    setIsViewOpen(true)
   }
 
   const handleDeleteClick = (trainer: any) => {
@@ -201,9 +217,20 @@ export default function TrainersPage() {
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <Avatar fallback={t.name} size="sm" src={t.avatarUrl} />
-                          <div>
-                            <p className="text-sm font-medium">{t.name}</p>
+                          <div className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => handleViewClick(t)}
+                              className="text-sm font-medium hover:text-primary transition-colors text-left cursor-pointer"
+                            >
+                              {t.name}
+                            </button>
                             <p className="text-xs text-muted-foreground">{t.email}</p>
+                            {t.bio && (
+                              <p className="text-[11px] text-muted-foreground/80 line-clamp-1 max-w-[240px] mt-0.5" title={t.bio}>
+                                {t.bio}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </TableCell>
@@ -229,7 +256,10 @@ export default function TrainersPage() {
                       </TableCell>
                       <TableCell>{statusBadge(t.status)}</TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="icon" onClick={() => handleViewClick(t)} title="View Profile">
+                            <Eye className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                          </Button>
                           <Button variant="ghost" size="icon" onClick={() => handleEditClick(t)} title="Edit">
                             <Edit2 className="h-4 w-4 text-primary" />
                           </Button>
@@ -336,6 +366,10 @@ export default function TrainersPage() {
               </div>
             </div>
             <div className="space-y-2">
+              <Label htmlFor="edit-bio">Bio</Label>
+              <Textarea id="edit-bio" placeholder="Short coaching background and focus areas..." {...editForm.register('bio')} />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="edit-status">Status</Label>
               <select
                 id="edit-status"
@@ -355,6 +389,99 @@ export default function TrainersPage() {
               <Button type="submit" isLoading={updateTrainerMutation.isPending}>Save Changes</Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Trainer Profile Dialog (live synced from mobile app when available) */}
+      <Dialog open={isViewOpen} onOpenChange={(open) => { setIsViewOpen(open); if (!open) setViewTrainerId(null) }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Trainer Profile</DialogTitle>
+            <DialogDescription>Synced profile details and active client pairings</DialogDescription>
+          </DialogHeader>
+          {viewTrainerLoading && !viewedTrainer ? (
+            <div className="space-y-4 py-4">
+              <Skeleton className="h-16 w-16 rounded-full mx-auto" />
+              <Skeleton className="h-4 w-1/2 mx-auto" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          ) : (() => {
+            const detail = viewedTrainer || selectedTrainer
+            if (!detail) return null
+            const assignedClients = viewedTrainer?.trainerAllocations || []
+            return (
+              <div className="space-y-5">
+                <div className="flex items-center gap-4">
+                  <Avatar fallback={detail.name} src={detail.avatarUrl} size="lg" className="h-16 w-16 ring-2 ring-primary/20 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-lg font-bold text-foreground truncate">{detail.name}</h3>
+                      {statusBadge(detail.status)}
+                    </div>
+                    {detail.memberId && (
+                      <p className="text-xs font-mono text-muted-foreground mt-0.5">{detail.memberId}</p>
+                    )}
+                    <p className="text-xs text-primary font-medium mt-1">
+                      {detail.specialization || 'General Coaching'}
+                      {detail.experience ? ` • ${detail.experience} Years Experience` : ''}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm rounded-xl border border-border/50 bg-muted/20 p-3.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span className="truncate">{detail.email}</span>
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span className="truncate">{detail.phone || 'N/A'}</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bio</p>
+                  <p className="text-sm text-foreground/90 rounded-xl border border-border/40 bg-card/50 p-3 leading-relaxed">
+                    {detail.bio || 'No bio provided yet.'}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Assigned Clients ({assignedClients.length})
+                  </p>
+                  {assignedClients.length > 0 ? (
+                    <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                      {assignedClients.map((alloc: any) => (
+                        <div key={alloc.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/40 bg-card/40 p-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Avatar fallback={alloc.client?.name || '?'} src={alloc.client?.avatarUrl} size="sm" />
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium truncate">{alloc.client?.name || 'Client'}</p>
+                              <p className="text-[11px] text-muted-foreground truncate">
+                                {alloc.client?.memberId || alloc.client?.email || ''}
+                              </p>
+                            </div>
+                          </div>
+                          {alloc.isCrossGym && (
+                            <Badge variant="outline" className="text-[10px] shrink-0">External</Badge>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">No active clients assigned.</p>
+                  )}
+                </div>
+
+                <DialogFooter>
+                  <DialogClose>
+                    <Button variant="outline" type="button">Close</Button>
+                  </DialogClose>
+                </DialogFooter>
+              </div>
+            )
+          })()}
         </DialogContent>
       </Dialog>
 

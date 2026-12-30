@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { getAdminScope } from '@/lib/admin-scope'
 import { recruitMemberSchema } from '@/lib/validators/member'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
+import { syncUsersProfilesFromShared } from '@/lib/profile-sync'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse, paginatedResponse } from '@/lib/api-response'
 import { parsePaginationParams, paginationArgs } from '@/lib/utils'
@@ -41,8 +42,9 @@ export async function GET(request: NextRequest) {
       prisma.user.findMany({
         where,
         select: {
-          id: true, memberId: true, name: true, email: true, phone: true, gender: true,
-          dateOfBirth: true, role: true, heightCm: true, weightKg: true,
+          id: true, memberId: true, gymId: true, name: true, email: true, phone: true, gender: true,
+          dateOfBirth: true, address: true, role: true, heightCm: true, weightKg: true,
+          goals: true, dietaryPreference: true,
           status: true, avatarUrl: true, createdAt: true, updatedAt: true,
           memberships: {
             where: { isDeleted: false },
@@ -53,7 +55,15 @@ export async function GET(request: NextRequest) {
           clientAllocations: {
             where: { isActive: true },
             take: 1,
-            select: { trainer: { select: { id: true, memberId: true, name: true } } },
+            select: {
+              gymId: true,
+              trainer: {
+                select: {
+                  id: true, memberId: true, gymId: true, name: true,
+                  avatarUrl: true, specialization: true, experience: true,
+                },
+              },
+            },
           },
         },
         orderBy: { [sortBy === 'name' || sortBy === 'email' || sortBy === 'createdAt' ? sortBy : 'createdAt']: sortOrder },
@@ -62,7 +72,9 @@ export async function GET(request: NextRequest) {
       prisma.user.count({ where }),
     ])
 
-    return paginatedResponse(members, total, page, pageSize)
+    const syncedMembers = await syncUsersProfilesFromShared(members, scope.gymId)
+
+    return paginatedResponse(syncedMembers, total, page, pageSize)
   } catch (error) {
     console.error('GET /api/members error:', error)
     return errorResponse('Failed to fetch members', 500)
@@ -132,6 +144,8 @@ export async function POST(request: NextRequest) {
             address: profile.address ?? null,
             heightCm: profile.heightCm ?? null,
             weightKg: profile.weightKg ?? null,
+            goals: profile.goals ?? null,
+            dietaryPreference: profile.dietaryPreference ?? null,
             avatarUrl: profile.avatarUrl ?? null,
             role: 'CLIENT',
             status: 'ACTIVE',
@@ -141,7 +155,8 @@ export async function POST(request: NextRequest) {
           },
           select: {
             id: true, memberId: true, gymId: true, name: true, email: true, phone: true, gender: true,
-            dateOfBirth: true, role: true, heightCm: true, weightKg: true,
+            dateOfBirth: true, address: true, role: true, heightCm: true, weightKg: true,
+            goals: true, dietaryPreference: true, avatarUrl: true,
             status: true, createdAt: true,
           },
         })
@@ -158,13 +173,16 @@ export async function POST(request: NextRequest) {
             address: profile.address ?? null,
             heightCm: profile.heightCm ?? null,
             weightKg: profile.weightKg ?? null,
+            goals: profile.goals ?? null,
+            dietaryPreference: profile.dietaryPreference ?? null,
             avatarUrl: profile.avatarUrl ?? null,
             role: 'CLIENT',
             status: 'ACTIVE',
           },
           select: {
             id: true, memberId: true, gymId: true, name: true, email: true, phone: true, gender: true,
-            dateOfBirth: true, role: true, heightCm: true, weightKg: true,
+            dateOfBirth: true, address: true, role: true, heightCm: true, weightKg: true,
+            goals: true, dietaryPreference: true, avatarUrl: true,
             status: true, createdAt: true,
           },
         })

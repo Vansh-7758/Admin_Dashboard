@@ -27,19 +27,21 @@ interface AvatarProps
 }
 
 function Avatar({ className, size, src, alt, fallback, ...props }: AvatarProps) {
+  const cleanSrc = typeof src === 'string' && src.trim().length > 0 ? src.trim() : null
   const [imgError, setImgError] = React.useState(false)
   React.useEffect(() => {
     setImgError(false)
-  }, [src])
+  }, [cleanSrc])
   const initials = fallback ? getInitials(fallback) : '?'
 
   return (
     <div className={cn(avatarVariants({ size }), className)} {...props}>
-      {src && !imgError ? (
+      {cleanSrc && !imgError ? (
         <img
-          src={src}
+          src={cleanSrc}
           alt={alt || fallback || 'Avatar'}
           className="h-full w-full object-cover"
+          referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
         />
       ) : (

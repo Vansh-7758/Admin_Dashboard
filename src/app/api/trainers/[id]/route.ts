@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { getAdminScope } from '@/lib/admin-scope'
 import { updateTrainerSchema } from '@/lib/validators/trainer'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
+import { syncUserProfileFromShared, syncUsersProfilesFromShared } from '@/lib/profile-sync'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
@@ -16,19 +17,44 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const trainer = await prisma.user.findFirst({
       where: { id, role: 'TRAINER', isDeleted: false, gymId: scope.gymId },
       select: {
-        id: true, memberId: true, name: true, email: true, phone: true, specialization: true,
-        experience: true, status: true, avatarUrl: true, createdAt: true, updatedAt: true,
+        id: true, memberId: true, gymId: true, name: true, email: true, phone: true, specialization: true,
+        experience: true, bio: true, status: true, avatarUrl: true, createdAt: true, updatedAt: true,
         trainerAllocations: {
           where: { isActive: true },
           select: {
-            id: true, allocatedAt: true,
-            client: { select: { id: true, memberId: true, name: true, email: true, status: true, avatarUrl: true } },
+            id: true, gymId: true, allocatedAt: true,
+            client: {
+              select: {
+                id: true, memberId: true, gymId: true, name: true, email: true,
+                phone: true, status: true, avatarUrl: true, heightCm: true, weightKg: true,
+                goals: true, dietaryPreference: true,
+              },
+            },
           },
         },
       },
     })
     if (!trainer) return errorResponse('Trainer not found', 404)
-    return successResponse(trainer)
+
+    const syncedTrainer = await syncUserProfileFromShared(trainer, scope.gymId)
+    const allocatedClients = syncedTrainer.trainerAllocations
+      .map((a) => a.client)
+      .filter((c): c is NonNullable<typeof c> => Boolean(c))
+    const syncedClients = await syncUsersProfilesFromShared(allocatedClients, scope.gymId)
+    const clientById = new Map(syncedClients.map((c) => [c.id, c]))
+
+    return successResponse({
+      ...syncedTrainer,
+      trainerAllocations: syncedTrainer.trainerAllocations.map((a) => {
+        const client = a.client ? clientById.get(a.client.id) ?? a.client : a.client
+        return {
+          ...a,
+          isCrossGym:
+            !client?.gymId || !trainer.gymId || client.gymId !== trainer.gymId,
+          client,
+        }
+      }),
+    })
   } catch (error) {
     console.error('GET /api/trainers/[id] error:', error)
     return errorResponse('Failed to fetch trainer', 500)
@@ -51,8 +77,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     const trainer = await prisma.user.update({
       where: { id },
-      data: parsed.data,
-      select: { id: true, memberId: true, name: true, email: true, phone: true, specialization: true, experience: true, status: true },
+      data: {
+        ...parsed.data,
+        avatarUrl: parsed.data.avatarUrl === '' ? null : parsed.data.avatarUrl,
+      },
+      select: {
+        id: true, memberId: true, name: true, email: true, phone: true,
+        specialization: true, experience: true, bio: true, avatarUrl: true, status: true,
+      },
     })
     return successResponse(trainer, 'Trainer updated successfully')
   } catch (error) {

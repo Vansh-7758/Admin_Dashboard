@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { getAdminScope } from '@/lib/admin-scope'
 import { recruitTrainerSchema } from '@/lib/validators/trainer'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
+import { syncUsersProfilesFromShared } from '@/lib/profile-sync'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse, paginatedResponse } from '@/lib/api-response'
 import { parsePaginationParams, paginationArgs } from '@/lib/utils'
@@ -35,8 +36,8 @@ export async function GET(request: NextRequest) {
       prisma.user.findMany({
         where,
         select: {
-          id: true, memberId: true, name: true, email: true, phone: true, specialization: true,
-          experience: true, status: true, avatarUrl: true, createdAt: true,
+          id: true, memberId: true, gymId: true, name: true, email: true, phone: true, specialization: true,
+          experience: true, bio: true, status: true, avatarUrl: true, createdAt: true,
           _count: { select: { trainerAllocations: { where: { isActive: true } } } },
         },
         orderBy: { [sortBy === 'name' || sortBy === 'experience' ? sortBy : 'createdAt']: sortOrder },
@@ -45,7 +46,9 @@ export async function GET(request: NextRequest) {
       prisma.user.count({ where }),
     ])
 
-    return paginatedResponse(trainers, total, page, pageSize)
+    const syncedTrainers = await syncUsersProfilesFromShared(trainers, scope.gymId)
+
+    return paginatedResponse(syncedTrainers, total, page, pageSize)
   } catch (error) {
     console.error('GET /api/trainers error:', error)
     return errorResponse('Failed to fetch trainers', 500)
@@ -110,6 +113,7 @@ export async function POST(request: NextRequest) {
             phone: profile.phone ?? null,
             specialization: profile.specialization ?? null,
             experience: profile.experience ?? null,
+            bio: profile.bio ?? null,
             avatarUrl: profile.avatarUrl ?? null,
             role: 'TRAINER',
             status: 'ACTIVE',
@@ -118,7 +122,7 @@ export async function POST(request: NextRequest) {
           },
           select: {
             id: true, memberId: true, gymId: true, name: true, email: true, phone: true,
-            specialization: true, experience: true, status: true, createdAt: true,
+            specialization: true, experience: true, bio: true, avatarUrl: true, status: true, createdAt: true,
           },
         })
       : await prisma.user.create({
@@ -131,13 +135,14 @@ export async function POST(request: NextRequest) {
             phone: profile.phone ?? null,
             specialization: profile.specialization ?? null,
             experience: profile.experience ?? null,
+            bio: profile.bio ?? null,
             avatarUrl: profile.avatarUrl ?? null,
             role: 'TRAINER',
             status: 'ACTIVE',
           },
           select: {
             id: true, memberId: true, gymId: true, name: true, email: true, phone: true,
-            specialization: true, experience: true, status: true, createdAt: true,
+            specialization: true, experience: true, bio: true, avatarUrl: true, status: true, createdAt: true,
           },
         })
 

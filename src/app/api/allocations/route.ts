@@ -18,22 +18,46 @@ export async function GET(request: NextRequest) {
     const includeHistory = request.nextUrl.searchParams.get('includeHistory') === 'true'
     const activeGymId = scope.gymId
 
+    // Include all allocations involving this gym's trainers or clients so
+    // cross-gym or no-gym pairings created via Member ID recruitment remain intact & visible,
+    // while strictly hiding allocations belonging exclusively to other gyms.
     const allocations = await prisma.trainerAllocation.findMany({
       where: {
         ...(includeHistory ? {} : { isActive: true }),
-        gymId: activeGymId,
-        trainer: { role: 'TRAINER', gymId: activeGymId, ...(includeHistory ? {} : { isDeleted: false }) },
-        client: { role: 'CLIENT', gymId: activeGymId, ...(includeHistory ? {} : { isDeleted: false }) },
+        OR: [
+          { gymId: activeGymId },
+          { trainer: { gymId: activeGymId } },
+          { client: { gymId: activeGymId } },
+        ],
+        trainer: { role: 'TRAINER', ...(includeHistory ? {} : { isDeleted: false }) },
+        client: { role: 'CLIENT', ...(includeHistory ? {} : { isDeleted: false }) },
       },
       include: {
-        trainer: { select: { id: true, memberId: true, gymId: true, name: true, email: true, specialization: true, avatarUrl: true } },
-        client: { select: { id: true, memberId: true, gymId: true, name: true, email: true, status: true, avatarUrl: true } },
+        trainer: {
+          select: {
+            id: true, memberId: true, gymId: true, name: true, email: true,
+            phone: true, specialization: true, experience: true, bio: true, avatarUrl: true,
+          },
+        },
+        client: {
+          select: {
+            id: true, memberId: true, gymId: true, name: true, email: true,
+            phone: true, status: true, avatarUrl: true, goals: true, dietaryPreference: true,
+          },
+        },
       },
       orderBy: includeHistory
         ? [{ isActive: 'desc' }, { allocatedAt: 'desc' }]
         : { allocatedAt: 'desc' },
     })
-    return successResponse(allocations)
+
+    const enriched = allocations.map((a) => ({
+      ...a,
+      isCrossGym:
+        !a.trainer?.gymId || !a.client?.gymId || a.trainer.gymId !== a.client.gymId,
+    }))
+
+    return successResponse(enriched)
   } catch (error) {
     console.error('GET /api/allocations error:', error)
     return errorResponse('Failed to fetch allocations', 500)
@@ -184,7 +208,14 @@ export async function DELETE(request: NextRequest) {
     if (!id) return errorResponse('Allocation ID is required', 422)
 
     const existing = await prisma.trainerAllocation.findFirst({
-      where: { id, gymId: activeGymId },
+      where: {
+        id,
+        OR: [
+          { gymId: activeGymId },
+          { trainer: { gymId: activeGymId } },
+          { client: { gymId: activeGymId } },
+        ],
+      },
       include: {
         trainer: { select: { id: true, memberId: true, gymId: true } },
         client: { select: { id: true, memberId: true, gymId: true } },

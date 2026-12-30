@@ -47,12 +47,16 @@ export interface User {
   address?: string | null
   role: Role
   memberId?: string | null
+  gymId?: string | null
   heightCm?: number | null
   weightKg?: number | null
+  goals?: string | null
+  dietaryPreference?: string | null
   status: UserStatus
   avatarUrl?: string | null
   specialization?: string | null
   experience?: number | null
+  bio?: string | null
   isDeleted: boolean
   createdAt: string
   updatedAt: string
@@ -84,8 +88,11 @@ export interface TrainerAllocation {
   id: string
   trainerId: string
   clientId: string
+  gymId?: string | null
   allocatedAt: string
+  unallocatedAt?: string | null
   isActive: boolean
+  isCrossGym?: boolean
   trainer?: User
   client?: User
 }
@@ -227,6 +234,9 @@ export interface UpdateMemberInput {
   address?: string
   heightCm?: number
   weightKg?: number
+  goals?: string
+  dietaryPreference?: string
+  avatarUrl?: string | null
   status?: UserStatus
 }
 
@@ -249,6 +259,8 @@ export interface UpdateTrainerInput {
   phone?: string
   specialization?: string
   experience?: number
+  bio?: string
+  avatarUrl?: string | null
   status?: UserStatus
 }
 

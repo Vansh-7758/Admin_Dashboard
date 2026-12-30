@@ -49,6 +49,7 @@ export function AllocationNetwork({ allocations, onSelectNode }: AllocationNetwo
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null)
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
   const [selectedNode, setSelectedNode] = useState<Node | null>(null)
+  const [failedAvatarIds, setFailedAvatarIds] = useState<Record<string, boolean>>({})
 
   // Process raw allocations into a visual graph structure
   useEffect(() => {
@@ -345,16 +346,19 @@ export function AllocationNetwork({ allocations, onSelectNode }: AllocationNetwo
                 {/* Translucent overlay circle */}
                 <circle cx="0" cy="0" r={nodeSize} fill="var(--color-card)" className="transition-transform group-hover:scale-105" />
 
-                {/* Avatar Image clip */}
-                {node.avatarUrl ? (
+                {/* Avatar Image clip with clean fallback when photo missing or broken */}
+                {node.avatarUrl && node.avatarUrl.trim() && !failedAvatarIds[node.id] ? (
                   <image
-                    href={node.avatarUrl}
+                    href={node.avatarUrl.trim()}
                     x={-nodeSize}
                     y={-nodeSize}
                     width={nodeSize * 2}
                     height={nodeSize * 2}
                     clipPath={isTrainer ? "url(#avatar-clip)" : "url(#avatar-clip-client)"}
                     preserveAspectRatio="xMidYMid slice"
+                    onError={() =>
+                      setFailedAvatarIds((prev) => (prev[node.id] ? prev : { ...prev, [node.id]: true }))
+                    }
                   />
                 ) : (
                   // Fallback vector letters
@@ -368,7 +372,7 @@ export function AllocationNetwork({ allocations, onSelectNode }: AllocationNetwo
                         isTrainer ? "text-sm" : "text-xs"
                       )}
                     >
-                      {node.name.slice(0, 1)}
+                      {node.name.slice(0, 1).toUpperCase()}
                     </text>
                   </g>
                 )}

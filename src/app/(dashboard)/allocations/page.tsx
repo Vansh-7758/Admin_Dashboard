@@ -143,11 +143,13 @@ export default function AllocationsPage() {
                   {allocations.map((a: any) => (
                     <div key={a.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       {/* Client */}
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <Avatar fallback={a.client?.name || '?'} size="sm" src={a.client?.avatarUrl} />
-                        <div>
-                          <p className="text-sm font-medium text-foreground">{a.client?.name}</p>
-                          <p className="text-xs text-muted-foreground">Member</p>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground truncate">{a.client?.name}</p>
+                          <p className="text-xs text-muted-foreground truncate">
+                            Member{a.client?.memberId ? ` • ${a.client.memberId}` : ''}
+                          </p>
                         </div>
                       </div>
 
@@ -157,11 +159,11 @@ export default function AllocationsPage() {
                       </div>
 
                       {/* Trainer */}
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <Avatar fallback={a.trainer?.name || '?'} size="sm" src={a.trainer?.avatarUrl} className="bg-primary/10 text-primary" />
-                        <div>
-                          <p className="text-sm font-medium text-foreground">{a.trainer?.name}</p>
-                          <p className="text-xs text-muted-foreground">{a.trainer?.specialization || 'Coaching'}</p>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground truncate">{a.trainer?.name}</p>
+                          <p className="text-xs text-muted-foreground truncate">{a.trainer?.specialization || 'Coaching'}</p>
                         </div>
                       </div>
 
@@ -175,6 +177,11 @@ export default function AllocationsPage() {
                             <span className="text-[11px] text-muted-foreground/80 block">
                               Ended {formatDate(a.unallocatedAt).split(',')[0]}
                             </span>
+                          )}
+                          {a.isCrossGym && (
+                            <Badge variant="outline" className="mt-1 text-[10px]">
+                              Cross-Gym / External
+                            </Badge>
                           )}
                         </div>
                         {a.isActive ? (

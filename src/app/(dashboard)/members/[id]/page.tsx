@@ -34,6 +34,8 @@ import {
   Plus,
   Apple,
   CreditCard,
+  Target,
+  MapPin,
 } from 'lucide-react'
 import { formatDate, calculateBMI, getBMICategory } from '@/lib/utils'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
@@ -183,21 +185,58 @@ export default function MemberDetailsPage() {
                 <span>Age {getAge(member.dateOfBirth)} ({member.gender || 'N/A'})</span>
               </div>
               <div className="flex items-center gap-3">
-                <Scale className="h-4 w-4 text-muted-foreground" />
+                <Scale className="h-4 w-4 text-muted-foreground shrink-0" />
                 <span>
                   {member.heightCm ? `${member.heightCm} cm` : 'N/A'} / {member.weightKg ? `${member.weightKg} kg` : 'N/A'}
                 </span>
               </div>
+              {member.goals && (
+                <div className="flex items-start gap-3">
+                  <Target className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                  <span>Goals: <strong className="text-foreground">{member.goals}</strong></span>
+                </div>
+              )}
+              {member.dietaryPreference && (
+                <div className="flex items-center gap-3">
+                  <Apple className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>Diet: <strong className="text-foreground">{member.dietaryPreference}</strong></span>
+                </div>
+              )}
+              {member.address && (
+                <div className="flex items-start gap-3">
+                  <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                  <span className="text-muted-foreground">{member.address}</span>
+                </div>
+              )}
               {activeMembership && (
                 <div className="flex items-center gap-3">
-                  <CreditCard className="h-4 w-4 text-muted-foreground" />
+                  <CreditCard className="h-4 w-4 text-muted-foreground shrink-0" />
                   <span>Plan: <strong className="text-primary">{activeMembership.planName}</strong></span>
                 </div>
               )}
-              {activeAllocation && (
-                <div className="flex items-center gap-3">
-                  <Dumbbell className="h-4 w-4 text-muted-foreground" />
-                  <span>Trainer: <strong>{activeAllocation.trainer.name}</strong></span>
+              {activeAllocation?.trainer && (
+                <div className="pt-3 border-t border-border/50 space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <Dumbbell className="h-3.5 w-3.5 text-primary" /> Assigned Trainer
+                  </p>
+                  <div className="flex items-center gap-3 rounded-lg border border-border/40 bg-muted/20 p-2.5">
+                    <Avatar
+                      fallback={activeAllocation.trainer.name}
+                      src={activeAllocation.trainer.avatarUrl}
+                      size="sm"
+                      className="ring-2 ring-primary/20 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-foreground truncate">{activeAllocation.trainer.name}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">
+                        {activeAllocation.trainer.specialization || 'General Coaching'}
+                        {activeAllocation.trainer.experience ? ` • ${activeAllocation.trainer.experience} yrs` : ''}
+                      </p>
+                    </div>
+                    {activeAllocation.isCrossGym && (
+                      <Badge variant="outline" className="text-[10px] shrink-0">External</Badge>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
