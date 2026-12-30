@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
 import { getAdminScope } from '@/lib/admin-scope'
 import { sharedAppApi, SharedApiError } from '@/lib/shared-api'
+import { syncUsersProfilesFromShared } from '@/lib/profile-sync'
 import { recordAdminAuditLog, getRequestIp } from '@/lib/audit-log'
 import { successResponse, errorResponse } from '@/lib/api-response'
 
@@ -51,11 +52,30 @@ export async function GET(request: NextRequest) {
         : { allocatedAt: 'desc' },
     })
 
-    const enriched = allocations.map((a) => ({
-      ...a,
-      isCrossGym:
-        !a.trainer?.gymId || !a.client?.gymId || a.trainer.gymId !== a.client.gymId,
-    }))
+    // Sync unique participating trainer & client profiles (including base64 avatars)
+    // from the shared mobile backend when available so /allocations stays fresh.
+    const uniqueUsers = Array.from(
+      new Map(
+        allocations
+          .flatMap((a) => [a.trainer, a.client])
+          .filter((u): u is NonNullable<typeof u> => Boolean(u))
+          .map((u) => [u.id, u])
+      ).values()
+    )
+    const syncedUsers = await syncUsersProfilesFromShared(uniqueUsers, activeGymId, 24)
+    const syncedById = new Map(syncedUsers.map((u) => [u.id, u]))
+
+    const enriched = allocations.map((a) => {
+      const trainer = a.trainer ? (syncedById.get(a.trainer.id) ?? a.trainer) : a.trainer
+      const client = a.client ? (syncedById.get(a.client.id) ?? a.client) : a.client
+      return {
+        ...a,
+        trainer,
+        client,
+        isCrossGym:
+          !trainer?.gymId || !client?.gymId || trainer.gymId !== client.gymId,
+      }
+    })
 
     return successResponse(enriched)
   } catch (error) {

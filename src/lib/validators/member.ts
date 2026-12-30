@@ -57,7 +57,20 @@ export const updateMemberSchema = z.object({
     .transform((v) => (Number.isNaN(v) ? undefined : v)),
   goals: z.string().max(1000).optional().or(z.literal('')),
   dietaryPreference: z.string().max(100).optional().or(z.literal('')),
-  avatarUrl: z.string().max(2000).nullable().optional().or(z.literal('')),
+  avatarUrl: z
+    .string()
+    .trim()
+    .max(2_000_000, 'Avatar image is too large')
+    .refine(
+      (val) =>
+        val === '' ||
+        /^https?:\/\//i.test(val) ||
+        val.startsWith('/') ||
+        /^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(val),
+      'Avatar must be a valid http(s) URL, relative path, or base64 image data URI'
+    )
+    .nullable()
+    .optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']).optional(),
 })
 

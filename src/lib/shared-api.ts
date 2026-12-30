@@ -484,6 +484,13 @@ function unwrapMemberProfile(
     return undefined
   }
 
+  const rawGender = pickString('gender')
+  const normalizedGender =
+    rawGender && ['MALE', 'FEMALE', 'OTHER'].includes(rawGender.toUpperCase())
+      ? (rawGender.toUpperCase() as 'MALE' | 'FEMALE' | 'OTHER')
+      : rawGender === null
+        ? null
+        : undefined
   const avatarUrl = pickString('avatarUrl', 'avatar_url', 'photoUrl', 'photo_url', 'profileImage', 'profile_image')
   const phone = pickString('phone', 'phoneNumber', 'phone_number')
   const dateOfBirth = pickString('dateOfBirth', 'date_of_birth', 'dob')
@@ -503,6 +510,7 @@ function unwrapMemberProfile(
     status: rawStatus as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED',
     ...(phone !== undefined && { phone }),
     ...(dateOfBirth !== undefined && { dateOfBirth }),
+    ...(normalizedGender !== undefined && { gender: normalizedGender }),
     ...(address !== undefined && { address }),
     ...(avatarUrl !== undefined && { avatarUrl }),
     ...(specialization !== undefined && { specialization }),
