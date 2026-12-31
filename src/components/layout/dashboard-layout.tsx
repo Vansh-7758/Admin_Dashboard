@@ -12,9 +12,21 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       {/* Main App content wrapper */}
       <div className="relative z-10 flex flex-col min-h-screen overflow-x-clip">
         <TopNavbar />
-        <main className="flex-1 w-full min-w-0 max-w-7xl mx-auto p-3 pb-24 sm:p-4 sm:pb-24 md:p-6 lg:p-8 animate-fade-in">
+        <main className="flex-1 w-full min-w-0 max-w-7xl mx-auto p-3 pb-10 sm:p-4 sm:pb-10 md:p-6 md:pb-12 lg:p-8 lg:pb-12 animate-fade-in">
           {children}
         </main>
+        <footer className="w-full max-w-7xl mx-auto px-4 md:px-8 pb-6 pt-4 border-t border-border/30">
+          <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <img
+              src="/assets/vyayam-ai-logo.png"
+              alt="Vyayam AI"
+              className="h-4 w-4 rounded-sm object-cover opacity-85"
+            />
+            <span>
+              Powered By <strong className="font-semibold text-primary">Vyayam AI</strong>
+            </span>
+          </div>
+        </footer>
       </div>
     </div>
   )
