@@ -1,17 +1,27 @@
 'use client'
 
 import { PageHeader } from '@/components/layout/page-header'
+import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/toast'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useSettings, useUpdateSettings } from '@/hooks/use-settings'
-import { Settings, Save, ShieldAlert, Building2, CheckCircle2, AlertCircle, Activity, RefreshCw } from 'lucide-react'
+import { Settings, Save, ShieldAlert, Building2, CheckCircle2, AlertCircle, Activity, RefreshCw, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useState, useCallback } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { registerGymSchema, type RegisterGymInput } from '@/lib/validators/gym'
@@ -67,10 +77,64 @@ interface IntegrationHealthResult {
 
 export default function SettingsPage() {
   const { toast } = useToast()
+  const router = useRouter()
+  const queryClient = useQueryClient()
   
   // Queries & Mutations
   const { data: settings, isLoading, refetch: refetchSettings } = useSettings()
   const updateSettingsMutation = useUpdateSettings()
+  const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false)
+  const [deleteConfirmText, setDeleteConfirmText] = useState('')
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false)
+
+  const scrollToGymInfo = () => {
+    const el = document.getElementById('gym-info-card')
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      setTimeout(() => {
+        document.getElementById('set-logo-url')?.focus()
+      }, 350)
+    }
+  }
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText !== 'DELETE') return
+    setIsDeletingAccount(true)
+    try {
+      const res = await fetch('/api/account', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ confirm: 'DELETE' }),
+      })
+      const result = await res.json()
+      if (!res.ok) {
+        toast({
+          title: 'Delete Failed',
+          description: result.message || 'Unable to delete account.',
+          variant: 'error',
+        })
+        return
+      }
+      queryClient.clear()
+      toast({
+        title: 'Account Deleted',
+        description: 'Your account has been permanently deleted.',
+        variant: 'success',
+      })
+      setIsDeleteAccountOpen(false)
+      router.push('/')
+      router.refresh()
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Network error while deleting account. Please try again.',
+        variant: 'error',
+      })
+    } finally {
+      setIsDeletingAccount(false)
+    }
+  }
 
   const [regStatus, setRegStatus] = useState<GymRegistrationStatus | null>(null)
   const [regLoading, setRegLoading] = useState(true)
@@ -463,10 +527,15 @@ export default function SettingsPage() {
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           {/* Gym Information */}
-          <Card className="glass-card">
-            <CardHeader>
-              <CardTitle className="text-base font-semibold">Gym Information</CardTitle>
-              <CardDescription>Public details and business profile</CardDescription>
+          <Card id="gym-info-card" className="glass-card scroll-mt-24">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-semibold">Gym Information</CardTitle>
+                <CardDescription>Public details, gym name, and logo shown in the navigation bar</CardDescription>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={scrollToGymInfo} className="shrink-0">
+                <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit Info & Logo
+              </Button>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -621,6 +690,73 @@ export default function SettingsPage() {
             </Button>
           </div>
         </form>
+
+        {/* Danger Zone: Permanent Account Deletion */}
+        <Card className="glass-card border-destructive/40 bg-destructive/5">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="space-y-1">
+              <CardTitle className="text-base font-semibold text-destructive flex items-center gap-2">
+                <Trash2 className="h-4 w-4" /> Danger Zone
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Permanently delete your admin account and your gym profile (if no other admins share it). This action cannot be undone.
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              className="shrink-0"
+              onClick={() => {
+                setDeleteConfirmText('')
+                setIsDeleteAccountOpen(true)
+              }}
+            >
+              <Trash2 className="mr-2 h-4 w-4" /> Delete My Account Permanently
+            </Button>
+          </CardHeader>
+        </Card>
+
+        {/* Confirm Permanent Account Deletion Dialog */}
+        <Dialog open={isDeleteAccountOpen} onOpenChange={setIsDeleteAccountOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-destructive">Delete Account Permanently?</DialogTitle>
+              <DialogDescription>
+                This will permanently erase your admin login and gym data (when you are the sole admin). Type <strong>DELETE</strong> below to confirm.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2 py-2">
+              <Label htmlFor="confirm-delete-input">Confirmation</Label>
+              <Input
+                id="confirm-delete-input"
+                placeholder="Type DELETE"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isDeletingAccount}
+                onClick={() => setIsDeleteAccountOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={deleteConfirmText !== 'DELETE' || isDeletingAccount}
+                isLoading={isDeletingAccount}
+                onClick={handleDeleteAccount}
+              >
+                Permanently Delete
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
         </div>
       )}
     </div>
