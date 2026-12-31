@@ -20,6 +20,7 @@ interface SettingsFormInput {
   gymName: string
   gymAddress: string
   gymPhone: string
+  logoUrl: string
   notificationAlerts: boolean
   billingCurrency: string
 }
@@ -193,9 +194,15 @@ export default function SettingsPage() {
     register,
     handleSubmit,
     setValue,
+    watch,
     reset,
     formState: { isDirty },
   } = useForm<SettingsFormInput>()
+
+  const watchedLogoUrl = (watch('logoUrl') || '').trim()
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null)
+  const previewLogoSrc =
+    watchedLogoUrl && failedPreviewUrl !== watchedLogoUrl ? watchedLogoUrl : '/vyayam-logo.jpg'
 
   // Sync data when loaded
   useEffect(() => {
@@ -204,6 +211,7 @@ export default function SettingsPage() {
         gymName: settings.gymName,
         gymAddress: settings.gymAddress,
         gymPhone: settings.gymPhone,
+        logoUrl: settings.logoUrl || '',
         notificationAlerts: settings.notificationAlerts === 'true',
         billingCurrency: settings.billingCurrency,
       })
@@ -470,6 +478,77 @@ export default function SettingsPage() {
                   <Label htmlFor="set-phone">Contact Number</Label>
                   <Input id="set-phone" {...register('gymPhone')} />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="set-logo-url">Gym Logo URL</Label>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden border border-primary/20 bg-card shrink-0">
+                    <img
+                      src={previewLogoSrc}
+                      alt="Gym logo preview"
+                      className="h-full w-full object-cover"
+                      referrerPolicy="no-referrer"
+                      onError={() => {
+                        if (watchedLogoUrl && failedPreviewUrl !== watchedLogoUrl) {
+                          setFailedPreviewUrl(watchedLogoUrl)
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="flex-1 flex flex-col sm:flex-row gap-2">
+                    <Input
+                      id="set-logo-url"
+                      placeholder="https://example.com/your-gym-logo.png"
+                      {...register('logoUrl')}
+                    />
+                    <label className="inline-flex items-center justify-center px-3 py-2 rounded-lg border border-border bg-secondary/60 hover:bg-secondary text-xs font-semibold cursor-pointer shrink-0 transition-colors">
+                      <span>Upload</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0]
+                          if (!file) return
+                          if (!/^image\/(?:png|jpe?g|webp|gif)$/i.test(file.type)) {
+                            toast({ title: 'Unsupported File', description: 'Please upload PNG, JPG, WEBP, or GIF.', variant: 'error' })
+                            return
+                          }
+                          if (file.size > 1024 * 1024) {
+                            toast({ title: 'Image Too Large', description: 'Max logo size is 1 MB.', variant: 'error' })
+                            return
+                          }
+                          const reader = new FileReader()
+                          reader.onload = () => {
+                            if (typeof reader.result === 'string') {
+                              setFailedPreviewUrl(null)
+                              setValue('logoUrl', reader.result, { shouldDirty: true })
+                            }
+                          }
+                          reader.readAsDataURL(file)
+                        }}
+                      />
+                    </label>
+                    {watchedLogoUrl && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0"
+                        onClick={() => {
+                          setValue('logoUrl', '', { shouldDirty: true })
+                          setFailedPreviewUrl(null)
+                        }}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Leave empty to display the default Vyayam AI logo. Updating your logo and gym name updates the header and sidebar.
+                </p>
               </div>
 
               <div className="space-y-2">

@@ -7,6 +7,18 @@ import { passwordComplexitySchema } from '@/lib/validators/auth'
 import { successResponse, errorResponse } from '@/lib/api-response'
 import { DEFAULT_SUBSCRIPTION_PLANS } from '@/lib/landing-data'
 
+const isValidLogoValue = (val: string): boolean => {
+  if (val === '') return true
+  if (val.startsWith('/') && !val.startsWith('//')) return true
+  if (/^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(val)) return true
+  try {
+    const parsedUrl = new URL(val)
+    return parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 const onboardingRegisterSchema = z.object({
   planCode: z.enum(['STARTER', 'PRO', 'ENTERPRISE']),
   billingCycle: z.enum(['MONTHLY', 'ANNUAL']),
@@ -28,6 +40,13 @@ const onboardingRegisterSchema = z.object({
   city: z.string().trim().min(2, 'City is required').max(100),
   state: z.string().trim().max(100).optional().or(z.literal('')),
   pincode: z.string().trim().max(20).optional().or(z.literal('')),
+  logoUrl: z
+    .string()
+    .trim()
+    .max(2_000_000, 'Logo image is too large (max 1 MB recommended)')
+    .refine(isValidLogoValue, 'Logo must be a valid image URL or PNG/JPG/WEBP/GIF upload')
+    .optional()
+    .or(z.literal('')),
   ownerName: z
     .string()
     .trim()
@@ -112,6 +131,7 @@ export async function POST(request: NextRequest) {
           city: data.city.trim(),
           state: data.state?.trim() || null,
           pincode: data.pincode?.trim() || null,
+          logoUrl: data.logoUrl?.trim() || null,
           billingCurrency: 'INR',
           isActive: true,
         },

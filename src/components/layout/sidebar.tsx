@@ -24,6 +24,10 @@ import {
 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { useSession, useLogout } from '@/hooks/use-auth'
+import { useSettings } from '@/hooks/use-settings'
+
+const DEFAULT_BRAND_LOGO = '/vyayam-logo.jpg'
+const DEFAULT_BRAND_NAME = 'Vyayam AI'
 
 // Map icon names from constants to Lucide components
 const iconMap: Record<string, LucideIcon> = {
@@ -48,8 +52,14 @@ interface SidebarProps {
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname()
   const { data: user } = useSession()
+  const { data: settings } = useSettings()
   const logoutMutation = useLogout()
   const [hoveredItem, setHoveredItem] = useState<string | null>(null)
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null)
+
+  const customLogo = settings?.logoUrl?.trim() || ''
+  const brandLogo = customLogo && failedLogoUrl !== customLogo ? customLogo : DEFAULT_BRAND_LOGO
+  const brandName = settings?.gymName?.trim() || DEFAULT_BRAND_NAME
 
   const displayName = user?.name?.trim() || 'Admin'
   const firstLetter = displayName.charAt(0).toUpperCase()
@@ -68,16 +78,31 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       {/* Brand */}
       <div className="flex h-16 items-center justify-between border-b border-border px-4">
         {!collapsed && (
-          <Link href="/dashboard" className="flex items-center gap-2">
+          <Link href="/dashboard" className="flex items-center gap-2 min-w-0">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden border border-primary/20 shrink-0">
-              <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
+              <img
+                src={brandLogo}
+                alt={`${brandName} Logo`}
+                className="h-full w-full object-cover"
+                onError={() => {
+                  if (customLogo && failedLogoUrl !== customLogo) setFailedLogoUrl(customLogo)
+                }}
+              />
             </div>
-            <span className="text-lg font-bold gradient-text">Vyayam AI</span>
+            <span className="text-lg font-bold gradient-text truncate">{brandName}</span>
           </Link>
         )}
         {collapsed && (
           <Link href="/dashboard" className="mx-auto flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden border border-primary/20 shrink-0">
-            <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
+            <img
+              src={brandLogo}
+              alt={`${brandName} Logo`}
+              className="h-full w-full object-cover"
+              referrerPolicy="no-referrer"
+              onError={() => {
+                if (customLogo && failedLogoUrl !== customLogo) setFailedLogoUrl(customLogo)
+              }}
+            />
           </Link>
         )}
       </div>

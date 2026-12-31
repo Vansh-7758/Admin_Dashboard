@@ -15,6 +15,7 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
+  Upload,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -106,8 +107,42 @@ function OnboardingContent() {
   const [ownerName, setOwnerName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [logoUrl, setLogoUrl] = useState('')
+  const [logoPreviewFailed, setLogoPreviewFailed] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const effectiveLogoPreview =
+    logoUrl.trim() && !logoPreviewFailed ? logoUrl.trim() : '/vyayam-logo.jpg'
+
+  const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!/^image\/(?:png|jpe?g|webp|gif)$/i.test(file.type)) {
+      toast({
+        title: 'Unsupported File',
+        description: 'Please upload a PNG, JPG, WEBP, or GIF image.',
+        variant: 'error',
+      })
+      return
+    }
+    if (file.size > 1024 * 1024) {
+      toast({
+        title: 'Image Too Large',
+        description: 'Please choose a logo image smaller than 1 MB.',
+        variant: 'error',
+      })
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setLogoPreviewFailed(false)
+        setLogoUrl(reader.result)
+      }
+    }
+    reader.readAsDataURL(file)
+  }
 
   const selectedPlan = useMemo(
     () => PLANS.find((p) => p.code === planCode) || PLANS[1],
@@ -186,6 +221,7 @@ function OnboardingContent() {
           city: city.trim(),
           state: stateName.trim(),
           pincode: pincode.trim(),
+          logoUrl: logoUrl.trim(),
           ownerName: ownerName.trim(),
           email: email.trim().toLowerCase(),
           password,
@@ -533,6 +569,60 @@ function OnboardingContent() {
                       ))}
                     </ul>
                   </div>
+
+                  {/* Gym Logo URL or Upload */}
+                  <div className="space-y-2 pt-2">
+                    <Label htmlFor="ob-logo-url">Gym Logo (URL or Upload Image)</Label>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden border border-primary/30 bg-card shrink-0">
+                        <img
+                          src={effectiveLogoPreview}
+                          alt="Gym logo preview"
+                          className="h-full w-full object-cover"
+                          referrerPolicy="no-referrer"
+                          onError={() => setLogoPreviewFailed(true)}
+                        />
+                      </div>
+                      <div className="flex-1 flex flex-col sm:flex-row gap-2">
+                        <Input
+                          id="ob-logo-url"
+                          placeholder="https://example.com/your-gym-logo.png"
+                          value={logoUrl.startsWith('data:image/') ? '' : logoUrl}
+                          onChange={(e) => {
+                            setLogoPreviewFailed(false)
+                            setLogoUrl(e.target.value)
+                          }}
+                        />
+                        <label className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-secondary/60 hover:bg-secondary text-xs font-semibold cursor-pointer shrink-0 transition-colors">
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>Upload</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            className="hidden"
+                            onChange={handleLogoFileChange}
+                          />
+                        </label>
+                        {logoUrl && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="shrink-0"
+                            onClick={() => {
+                              setLogoUrl('')
+                              setLogoPreviewFailed(false)
+                            }}
+                          >
+                            Remove
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Shown in your top navigation bar after signing in (replaces the default Vyayam AI icon). Optional — PNG/JPG/WEBP/GIF up to 1 MB.
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-3 pt-2">
@@ -565,9 +655,19 @@ function OnboardingContent() {
               </CardHeader>
               <CardContent className="space-y-5">
                 <div className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-2.5 text-sm">
-                  <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">Gym Name</span>
-                    <span className="font-semibold text-right">{gymName}</span>
+                  <div className="flex items-center gap-3 pb-2.5 border-b border-border/50">
+                    <div className="h-10 w-10 rounded-xl overflow-hidden border border-primary/30 bg-card shrink-0">
+                      <img
+                        src={effectiveLogoPreview}
+                        alt={`${gymName || 'Gym'} logo`}
+                        className="h-full w-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-foreground truncate">{gymName}</p>
+                      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Executive Portal</p>
+                    </div>
                   </div>
                   <div className="flex justify-between gap-3">
                     <span className="text-muted-foreground">Location</span>

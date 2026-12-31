@@ -5,6 +5,7 @@ export interface GymSettingsData {
   gymName: string
   gymAddress: string
   gymPhone: string
+  logoUrl: string
   notificationAlerts: string
   billingCurrency: string
 }

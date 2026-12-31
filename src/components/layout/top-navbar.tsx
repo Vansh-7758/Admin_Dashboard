@@ -10,6 +10,10 @@ import { Button } from '@/components/ui/button'
 import { ThemeTipToggle } from '@/components/motionbits/theme-tip'
 import { TumbleNav, type TumbleNavItem } from '@/components/layout/tumble-nav'
 import { useSession, useLogout } from '@/hooks/use-auth'
+import { useSettings } from '@/hooks/use-settings'
+
+const DEFAULT_BRAND_LOGO = '/vyayam-logo.jpg'
+const DEFAULT_BRAND_NAME = 'Vyayam AI'
 import {
   Bell,
   Search,
@@ -32,8 +36,14 @@ import {
 export function TopNavbar() {
   const pathname = usePathname()
   const { data: user } = useSession()
+  const { data: settings } = useSettings()
   const logoutMutation = useLogout()
   const [mounted, setMounted] = useState(false)
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null)
+
+  const customLogo = settings?.logoUrl?.trim() || ''
+  const brandLogo = customLogo && failedLogoUrl !== customLogo ? customLogo : DEFAULT_BRAND_LOGO
+  const brandName = settings?.gymName?.trim() || DEFAULT_BRAND_NAME
 
   const displayName = user?.name?.trim() || 'Admin'
   const firstLetter = displayName.charAt(0).toUpperCase()
@@ -150,10 +160,18 @@ export function TopNavbar() {
         {/* Left: Brand/Logo */}
         <Link href="/dashboard" className="flex items-center gap-2 md:gap-3 transform hover:scale-[1.02] transition-all min-w-0 shrink">
           <div className="flex h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 items-center justify-center rounded-xl overflow-hidden shadow-lg shadow-primary/10 border border-primary/20 shrink-0">
-            <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
+            <img
+              src={brandLogo}
+              alt={`${brandName} Logo`}
+              className="h-full w-full object-cover"
+              referrerPolicy="no-referrer"
+              onError={() => {
+                if (customLogo && failedLogoUrl !== customLogo) setFailedLogoUrl(customLogo)
+              }}
+            />
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-primary leading-none truncate">Vyayam AI</span>
+            <span className="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-primary leading-none truncate">{brandName}</span>
             <span className="hidden sm:block text-[9px] md:text-[10px] font-semibold text-muted-foreground tracking-wider uppercase mt-0.5 truncate">Executive Portal</span>
           </div>
         </Link>
@@ -294,10 +312,17 @@ export function TopNavbar() {
           <div className="flex items-center justify-between px-4 h-16 border-b border-border/50 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden border border-primary/20 shrink-0">
-                <img src="/vyayam-logo.jpg" alt="Vyayam AI Logo" className="h-full w-full object-cover" />
+                <img
+                  src={brandLogo}
+                  alt={`${brandName} Logo`}
+                  className="h-full w-full object-cover"
+                  onError={() => {
+                    if (customLogo && failedLogoUrl !== customLogo) setFailedLogoUrl(customLogo)
+                  }}
+                />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-extrabold text-primary leading-none truncate">Vyayam AI</p>
+                <p className="text-sm font-extrabold text-primary leading-none truncate">{brandName}</p>
                 <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mt-0.5 truncate">Navigation</p>
               </div>
             </div>

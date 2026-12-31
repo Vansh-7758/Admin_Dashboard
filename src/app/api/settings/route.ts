@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
         gymName: '',
         gymAddress: '',
         gymPhone: '',
+        logoUrl: '',
         notificationAlerts: 'true',
         billingCurrency: 'INR',
       })
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
       gymName: scope.gym.name || '',
       gymAddress: scope.gym.address || '',
       gymPhone: scope.gym.phone || '',
+      logoUrl: scope.gym.logoUrl || '',
       notificationAlerts: scope.gym.notificationAlerts ? 'true' : 'false',
       billingCurrency: scope.gym.billingCurrency || 'INR',
     })
@@ -74,6 +76,34 @@ export async function PUT(request: NextRequest) {
       updateData.phone = body.gymPhone.trim() || null
       updatedKeys.push('gymPhone')
     }
+    if (typeof body.logoUrl === 'string') {
+      const trimmedLogo = body.logoUrl.trim()
+      if (trimmedLogo === '') {
+        updateData.logoUrl = null
+        updatedKeys.push('logoUrl')
+      } else if (trimmedLogo.length > 2_000_000) {
+        return errorResponse('Logo image is too large (max 1 MB recommended).', 422)
+      } else {
+        let isValidLogoUrl = false
+        if (trimmedLogo.startsWith('/') && !trimmedLogo.startsWith('//')) {
+          isValidLogoUrl = true
+        } else if (/^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(trimmedLogo)) {
+          isValidLogoUrl = true
+        } else {
+          try {
+            const parsedUrl = new URL(trimmedLogo)
+            isValidLogoUrl = parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:'
+          } catch {
+            isValidLogoUrl = false
+          }
+        }
+        if (!isValidLogoUrl) {
+          return errorResponse('Logo must be a valid http(s) URL, relative path, or PNG/JPG/WEBP/GIF image.', 422)
+        }
+        updateData.logoUrl = trimmedLogo
+        updatedKeys.push('logoUrl')
+      }
+    }
     if (body.notificationAlerts !== undefined) {
       updateData.notificationAlerts =
         body.notificationAlerts === true || body.notificationAlerts === 'true'
@@ -95,6 +125,7 @@ export async function PUT(request: NextRequest) {
         name: true,
         address: true,
         phone: true,
+        logoUrl: true,
         notificationAlerts: true,
         billingCurrency: true,
       },
@@ -115,6 +146,7 @@ export async function PUT(request: NextRequest) {
         gymName: updated.name,
         gymAddress: updated.address || '',
         gymPhone: updated.phone || '',
+        logoUrl: updated.logoUrl || '',
         notificationAlerts: updated.notificationAlerts ? 'true' : 'false',
         billingCurrency: updated.billingCurrency,
       },
