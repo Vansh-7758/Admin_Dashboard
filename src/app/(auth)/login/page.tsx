@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useEffect, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -21,14 +21,73 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Eye, EyeOff, Check, X } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 
-export default function LoginPage() {
+const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
+  google_not_configured:
+    'Google Sign-In is not configured yet. Please add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel.',
+  google_cancelled: 'Google sign-in was cancelled.',
+  google_state_invalid: 'Google sign-in session expired. Please try again.',
+  google_email_unverified: 'Please use a Google account with a verified email address.',
+  google_domain_restricted:
+    'Please sign in with an official @gmail.com Google account.',
+  account_disabled: 'This account is no longer active.',
+  account_suspended: 'Account is suspended. Contact support.',
+  admin_only: 'Access denied. Admin portal only.',
+  google_failed: 'Unable to sign in with Google right now. Please try again.',
+}
+
+function GoogleIcon() {
+  return (
+    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.82Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.11A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.29a7.2 7.2 0 0 1 0-4.58V6.6H1.28a12 12 0 0 0 0 10.8l4-3.11Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.6l4 3.11C6.23 6.87 8.88 4.76 12 4.76Z"
+      />
+    </svg>
+  )
+}
+
+function LoginPageContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login')
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false)
   const [forgotMessage, setForgotMessage] = useState<string | null>(null)
+
+  const callbackUrl = searchParams.get('callbackUrl') || '/dashboard'
+  const oauthError = searchParams.get('error')
+
+  useEffect(() => {
+    if (!oauthError) return
+    const msg = GOOGLE_ERROR_MESSAGES[oauthError]
+    if (msg) {
+      toast({ title: 'Google Sign-In Failed', description: msg, variant: 'error' })
+    }
+    const cleanUrl = new URL(window.location.href)
+    cleanUrl.searchParams.delete('error')
+    window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search)
+  }, [oauthError, toast])
+
+  const handleGoogleSignIn = () => {
+    setIsGoogleLoading(true)
+    const target = `/api/auth/google?callbackUrl=${encodeURIComponent(callbackUrl)}`
+    window.location.href = target
+  }
 
   const {
     register,
@@ -270,6 +329,27 @@ export default function LoginPage() {
                     Sign In
                   </Button>
 
+                  <div className="relative my-3">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-border/60" />
+                    </div>
+                    <div className="relative flex justify-center text-[11px] uppercase">
+                      <span className="bg-card px-2 text-muted-foreground">or</span>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full border-border/70 bg-background/60 hover:bg-muted/60 text-foreground font-medium flex items-center justify-center gap-2.5"
+                    onClick={handleGoogleSignIn}
+                    isLoading={isGoogleLoading}
+                    disabled={isLoading}
+                  >
+                    {!isGoogleLoading && <GoogleIcon />}
+                    Continue with Google
+                  </Button>
+
                   <p className="text-center text-xs text-muted-foreground mt-4">
                     Don&apos;t have an account?{' '}
                     <button
@@ -356,6 +436,27 @@ export default function LoginPage() {
                     Create Account
                   </Button>
 
+                  <div className="relative my-3">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-border/60" />
+                    </div>
+                    <div className="relative flex justify-center text-[11px] uppercase">
+                      <span className="bg-card px-2 text-muted-foreground">or</span>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full border-border/70 bg-background/60 hover:bg-muted/60 text-foreground font-medium flex items-center justify-center gap-2.5"
+                    onClick={handleGoogleSignIn}
+                    isLoading={isGoogleLoading}
+                    disabled={isLoading}
+                  >
+                    {!isGoogleLoading && <GoogleIcon />}
+                    Continue with Google
+                  </Button>
+
                   <p className="text-center text-xs text-muted-foreground mt-4">
                     Already have an account?{' '}
                     <button
@@ -414,5 +515,13 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="w-full h-screen bg-background" />}>
+      <LoginPageContent />
+    </Suspense>
   )
 }

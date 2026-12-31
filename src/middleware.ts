@@ -11,6 +11,8 @@ const PUBLIC_PATHS = [
   '/api/auth/register',
   '/api/auth/forgot-password',
   '/api/auth/reset-password',
+  '/api/auth/google',
+  '/api/auth/google/callback',
   '/api/cron',
 ]
 const STATIC_PREFIXES = ['/_next', '/favicon.ico', '/images', '/icons', '/assets']
