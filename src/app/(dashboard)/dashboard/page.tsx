@@ -14,7 +14,6 @@ import {
   IndianRupee,
   TrendingUp,
   Activity,
-  Zap,
   Calendar,
   UserPlus,
   CheckCircle2,
@@ -57,10 +56,6 @@ export default function DashboardPage() {
       
       {/* Immersive Welcome Header */}
       <div className="relative rounded-2xl overflow-hidden p-4 sm:p-6 md:p-8 bg-gradient-to-r from-primary/10 via-accent/5 to-transparent border border-border/30 backdrop-blur-sm shadow-xl">
-        <div className="inline-flex md:absolute md:top-3 md:right-3 mb-2 md:mb-0 items-center gap-1.5 px-2.5 py-1 bg-primary/10 border border-primary/20 rounded-full text-[10px] font-bold tracking-wider text-primary uppercase animate-pulse">
-          <Zap className="h-3 w-3" />
-          <span>Active Command Mode</span>
-        </div>
         <div className="max-w-xl space-y-2">
           <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">
             Vyayam AI Operations Center
