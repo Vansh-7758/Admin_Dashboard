@@ -170,9 +170,8 @@ export function TopNavbar() {
               }}
             />
           </div>
-          <div className="flex flex-col min-w-0">
+          <div className="flex flex-col min-w-0 justify-center">
             <span className="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-primary leading-none truncate">{brandName}</span>
-            <span className="hidden sm:block text-[9px] md:text-[10px] font-semibold text-muted-foreground tracking-wider uppercase mt-0.5 truncate">Executive Portal</span>
           </div>
         </Link>
 

@@ -666,7 +666,6 @@ function OnboardingContent() {
                     </div>
                     <div className="min-w-0">
                       <p className="font-bold text-foreground truncate">{gymName}</p>
-                      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Executive Portal</p>
                     </div>
                   </div>
                   <div className="flex justify-between gap-3">
