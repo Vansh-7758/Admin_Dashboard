@@ -5,8 +5,10 @@ import { jwtVerify } from 'jose'
 const PUBLIC_PATHS = [
   '/',
   '/login',
+  '/onboarding',
   '/reset-password',
   '/api/contact',
+  '/api/onboarding/register',
   '/api/auth/login',
   '/api/auth/register',
   '/api/auth/forgot-password',

@@ -16,7 +16,7 @@ export function PricingSection({ plans }: PricingSectionProps) {
 
   const handleSubscribe = (plan: LandingPlanDTO) => {
     const billingCycle = annual ? 'ANNUAL' : 'MONTHLY'
-    router.push(`/login?plan=${encodeURIComponent(plan.code)}&billing=${billingCycle}`)
+    router.push(`/onboarding?plan=${encodeURIComponent(plan.code)}&billing=${billingCycle}`)
   }
 
   return (
