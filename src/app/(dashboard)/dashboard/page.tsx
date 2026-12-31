@@ -27,6 +27,7 @@ import {
   useDashboardActivity,
 } from '@/hooks/use-dashboard'
 import { useAllocations } from '@/hooks/use-allocations'
+import { useSettings } from '@/hooks/use-settings'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils'
 import {
   ResponsiveContainer,
@@ -46,6 +47,9 @@ export default function DashboardPage() {
   const { data: revenue = [], isLoading: revenueLoading } = useRevenueTrend()
   const { data: activityData, isLoading: activityLoading } = useDashboardActivity()
   const { data: allocations = [] } = useAllocations()
+  const { data: settings } = useSettings()
+
+  const gymBrandName = settings?.gymName?.trim() || 'Vyayam AI'
 
   const recentActivities = activityData?.activities || []
   const upcomingRenewals = activityData?.upcomingRenewals || []
@@ -58,7 +62,7 @@ export default function DashboardPage() {
       <div className="relative rounded-2xl overflow-hidden p-4 sm:p-6 md:p-8 bg-gradient-to-r from-primary/10 via-accent/5 to-transparent border border-border/30 backdrop-blur-sm shadow-xl">
         <div className="max-w-xl space-y-2">
           <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">
-            Vyayam AI Operations Center
+            {gymBrandName} Operations Center
           </h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
             Coaching allocations, membership contracts, system analytics, and AI recommendations synchronizing live.
