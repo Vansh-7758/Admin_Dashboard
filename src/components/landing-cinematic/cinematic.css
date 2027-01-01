@@ -1,0 +1,250 @@
+/* ============================================================================
+   VYAYAMAI — Cinematic Scroll-Driven Landing Page Styles (Strictly Scoped)
+   Does NOT touch globals.css or any existing dashboard/landing styles.
+   ============================================================================ */
+
+.vy-cinematic-root {
+  --bg: #09090d;
+  --surface: #141419;
+  --surface-2: #1c1d20;
+  --accent: #e9f238;
+  --accent-soft: #c9d42e;
+  --text: #f5f5f5;
+  --muted: #99999f;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-accent: rgba(233, 242, 56, 0.38);
+  --glass: rgba(20, 20, 22, 0.72);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  font-family: var(--font-outfit), "Outfit", ui-sans-serif, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.vy-cinematic-root[data-vy-theme="light"] {
+  --bg: #f4f4f1;
+  --surface: #ffffff;
+  --surface-2: #ecece6;
+  --accent: #909800;
+  --accent-soft: #757c00;
+  --text: #111216;
+  --muted: #595a63;
+  --border: rgba(17, 18, 22, 0.12);
+  --border-accent: rgba(144, 152, 0, 0.45);
+  --glass: rgba(255, 255, 255, 0.78);
+}
+
+.vy-cinematic-root h1,
+.vy-cinematic-root h2,
+.vy-cinematic-root h3,
+.vy-cinematic-root .vy-brand,
+.vy-cinematic-root .vy-display {
+  font-family: var(--font-montserrat), "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.vy-glass {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.vy-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.38rem 0.9rem;
+  border-radius: 9999px;
+  background: rgba(233, 242, 56, 0.08);
+  border: 1px solid rgba(233, 242, 56, 0.24);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.vy-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.9rem 1.75rem;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #111113;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.02em;
+  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), background-color 0.2s ease;
+  box-shadow: 0 10px 30px -10px rgba(233, 242, 56, 0.45);
+}
+
+.vy-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 40px -12px rgba(233, 242, 56, 0.65);
+  background: #f2f952;
+}
+
+.vy-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.9rem 1.75rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.9rem;
+  backdrop-filter: blur(12px);
+  transition: border-color 0.25s var(--ease), background-color 0.25s var(--ease), transform 0.25s var(--ease);
+}
+
+.vy-btn-secondary:hover {
+  border-color: var(--border-accent);
+  background: rgba(233, 242, 56, 0.08);
+  transform: translateY(-2px);
+}
+
+/* Nav underline transition */
+.vy-nav-link {
+  position: relative;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+
+.vy-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.28s var(--ease);
+}
+
+.vy-nav-link:hover {
+  color: var(--text);
+}
+
+.vy-nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+/* Ecosystem Glass Card Hover */
+.vy-eco-card {
+  background: linear-gradient(160deg, rgba(24, 24, 29, 0.82), rgba(14, 14, 18, 0.92));
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition: transform 0.35s var(--ease), border-color 0.35s var(--ease), box-shadow 0.35s var(--ease);
+}
+
+.vy-cinematic-root[data-vy-theme="light"] .vy-eco-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.95), rgba(242, 242, 236, 0.95));
+}
+
+.vy-eco-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--border-accent);
+  box-shadow: 0 24px 60px -24px rgba(233, 242, 56, 0.28);
+}
+
+.vy-eco-card-highlight {
+  border-color: rgba(233, 242, 56, 0.32);
+  box-shadow: 0 18px 50px -28px rgba(233, 242, 56, 0.28);
+}
+
+/* Scan line animation for AI Nutrition Vision */
+@keyframes vy-scan {
+  0% {
+    top: 4%;
+    opacity: 0.2;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: 94%;
+    opacity: 0.2;
+  }
+}
+
+.vy-scan-line {
+  animation: vy-scan 3.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+}
+
+/* Pulse flow for animated network paths */
+@keyframes vy-dash-flow {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+.vy-dash-flow {
+  stroke-dasharray: 8 8;
+  animation: vy-dash-flow 2.1s linear infinite;
+}
+
+/* Subtle slow rotate for ecosystem rings */
+@keyframes vy-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vy-orbit-slow {
+  animation: vy-orbit-spin 36s linear infinite;
+}
+
+.vy-orbit-reverse {
+  animation: vy-orbit-spin 52s linear infinite reverse;
+}
+
+/* Subtle scroll hint */
+@keyframes vy-scroll-bob {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.8;
+  }
+  50% {
+    transform: translateY(6px);
+    opacity: 0.35;
+  }
+}
+
+.vy-scroll-hint {
+  animation: vy-scroll-bob 2.2s ease-in-out infinite;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .vy-scan-line,
+  .vy-dash-flow,
+  .vy-orbit-slow,
+  .vy-orbit-reverse,
+  .vy-scroll-hint {
+    animation: none !important;
+  }
+}

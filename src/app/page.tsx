@@ -1,42 +1,37 @@
-import React from 'react'
-import { FuturisticBackground } from '@/components/shared/futuristic-background'
-import { LandingNavbar } from '@/components/landing/landing-navbar'
-import { HeroSection } from '@/components/landing/hero-section'
-import { FeaturesSection } from '@/components/landing/features-section'
-import { HowItWorksSection } from '@/components/landing/how-it-works-section'
-import { AboutSection } from '@/components/landing/about-section'
-import { PricingSection } from '@/components/landing/pricing-section'
-import { TestimonialsSection } from '@/components/landing/testimonials-section'
-import { ContactSection } from '@/components/landing/contact-section'
-import { LandingFooter } from '@/components/landing/landing-footer'
+import type { Metadata } from 'next'
+import { Montserrat, Outfit } from 'next/font/google'
 import { getLandingPageData } from '@/lib/landing-data'
+import { CinematicLandingShell } from '@/components/landing-cinematic/cinematic-landing-shell'
+import '@/components/landing-cinematic/cinematic.css'
+
+const montserrat = Montserrat({
+  subsets: ['latin'],
+  weight: ['600', '700', '800', '900'],
+  variable: '--font-montserrat',
+  display: 'swap',
+})
+
+const outfit = Outfit({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700'],
+  variable: '--font-outfit',
+  display: 'swap',
+})
+
+export const metadata: Metadata = {
+  title: 'VyayamAI — The Intelligent Fitness Ecosystem',
+  description:
+    'The all-in-one AI-powered gym management and fitness intelligence platform connecting gym owners, trainers, and members.',
+}
 
 export const dynamic = 'force-dynamic'
 
 export default async function LandingPage() {
-  const { plans, testimonials, stats, contactInfo } = await getLandingPageData()
+  const { plans, stats } = await getLandingPageData()
 
   return (
-    <div className="relative min-h-screen bg-background text-foreground overflow-x-hidden selection:bg-primary/30 selection:text-foreground">
-      {/* Dynamic Animated Ambient Background Canvas */}
-      <FuturisticBackground />
-
-      {/* Main Content Layout */}
-      <div className="relative z-10 flex flex-col min-h-screen">
-        <LandingNavbar />
-
-        <main className="flex-grow">
-          <HeroSection stats={stats} />
-          <FeaturesSection />
-          <HowItWorksSection />
-          <AboutSection />
-          <PricingSection plans={plans} />
-          <TestimonialsSection testimonials={testimonials} />
-          <ContactSection contactInfo={contactInfo} />
-        </main>
-
-        <LandingFooter />
-      </div>
+    <div className={`${montserrat.variable} ${outfit.variable} vy-cinematic-root`}>
+      <CinematicLandingShell plans={plans} stats={stats} />
     </div>
   )
 }

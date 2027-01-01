@@ -1,0 +1,153 @@
+'use client'
+
+import { useRef } from 'react'
+import { Building2, CheckCircle2, Dumbbell, User } from 'lucide-react'
+import { easeOut, lerp, range, useReducedMotion, useSectionProgress } from './scroll-math'
+
+const EXPERIENCES = [
+  {
+    number: '01',
+    role: 'Gym Owner',
+    label: 'Complete Control',
+    icon: Building2,
+    description:
+      'Run daily operations, isolated branch databases, memberships, cash approvals and business analytics from one command workspace.',
+    features: [
+      'Gym operations overview',
+      'Member management',
+      'Trainer management',
+      'Business analytics',
+      'Revenue insights',
+      'Multi-gym data isolation',
+    ],
+  },
+  {
+    number: '02',
+    role: 'Trainer',
+    label: 'Smarter Training',
+    icon: Dumbbell,
+    description:
+      'Focus on coaching while allocations, schedules, client goals and workout progress remain organised automatically.',
+    features: [
+      'Assigned members',
+      'Training schedules',
+      'Client progress',
+      'Workout management',
+      'Trainer availability',
+    ],
+  },
+  {
+    number: '03',
+    role: 'Member',
+    label: 'Personal Fitness Journey',
+    icon: User,
+    description:
+      'Give every athlete clarity into their memberships, assigned coach, biometric trends, nutrition logs and daily workouts.',
+    features: [
+      'Fitness progress',
+      'Workout information',
+      'Health insights',
+      'Nutrition information',
+      'Membership details',
+    ],
+  },
+]
+
+export function ExperiencesSection() {
+  const ref = useRef<HTMLElement>(null)
+  const p = useSectionProgress(ref)
+  const reduced = useReducedMotion()
+
+  const lineFill = reduced ? 1 : easeOut(range(p, 0.14, 0.62))
+
+  return (
+    <section
+      ref={ref}
+      id="how-it-works"
+      className="relative py-24 md:py-32 px-4 sm:px-6 lg:px-8 border-y"
+      style={{ borderColor: 'var(--border)', background: 'rgba(20,20,25,0.38)' }}
+    >
+      <div className="max-w-7xl mx-auto">
+        <div className="text-center max-w-3xl mx-auto space-y-4">
+          <span className="vy-eyebrow">Connected Roles</span>
+          <h2 className="text-3xl sm:text-4xl md:text-5xl leading-[1.06] uppercase">
+            One Platform. Three Powerful Experiences.
+          </h2>
+          <p className="text-sm sm:text-base md:text-lg" style={{ color: 'var(--muted)' }}>
+            Every owner, trainer and member operates in sync inside one intelligent ecosystem.
+          </p>
+        </div>
+
+        {/* Scroll-illuminated horizontal connector line (desktop) */}
+        <div className="hidden lg:block relative max-w-5xl mx-auto mt-14 mb-6">
+          <div className="h-[2px] w-full rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full bg-[#E9F238] shadow-[0_0_18px_rgba(233,242,56,0.75)]"
+              style={{ width: `${lineFill * 100}%` }}
+            />
+          </div>
+          <div className="absolute -top-1.5 inset-x-0 flex justify-between px-12">
+            {[0, 0.45, 0.85].map((threshold, idx) => (
+              <span
+                key={idx}
+                className="h-3.5 w-3.5 rounded-full border-2 transition-colors duration-300"
+                style={{
+                  borderColor: lineFill >= threshold ? '#E9F238' : 'rgba(255,255,255,0.2)',
+                  background: lineFill >= threshold ? '#E9F238' : '#09090D',
+                  boxShadow: lineFill >= threshold ? '0 0 14px rgba(233,242,56,0.8)' : 'none',
+                }}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-10 lg:mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7">
+          {EXPERIENCES.map((exp, idx) => {
+            const Icon = exp.icon
+            const start = 0.14 + idx * 0.1
+            const alpha = reduced ? 1 : easeOut(range(p, start, start + 0.28))
+            return (
+              <article
+                key={exp.number}
+                className="vy-eco-card p-7 sm:p-8 flex flex-col justify-between space-y-6 will-change-transform"
+                style={{
+                  opacity: alpha,
+                  transform: `translate3d(0, ${lerp(32, 0, alpha)}px, 0)`,
+                }}
+              >
+                <div className="space-y-5">
+                  <div className="flex items-center justify-between">
+                    <span className="vy-display text-3xl text-white/25">{exp.number}</span>
+                    <span className="text-[10px] font-bold tracking-[0.16em] uppercase px-2.5 py-1 rounded-full bg-[#E9F238]/10 border border-[#E9F238]/28 text-[#E9F238]">
+                      {exp.label}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3.5">
+                    <div className="h-11 w-11 rounded-xl flex items-center justify-center border border-[#E9F238]/30 bg-[#E9F238]/10 text-[#E9F238]">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="text-2xl uppercase">{exp.role}</h3>
+                  </div>
+
+                  <p className="text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
+                    {exp.description}
+                  </p>
+
+                  <ul className="space-y-2.5 pt-4 border-t border-white/10">
+                    {exp.features.map((feat) => (
+                      <li key={feat} className="flex items-center gap-2.5 text-sm text-white/85">
+                        <CheckCircle2 className="h-4 w-4 text-[#E9F238] shrink-0" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </div>
+    </section>
+  )
+}
