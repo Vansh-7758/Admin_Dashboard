@@ -600,6 +600,7 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
 
+        {!regLoading && (regStatus?.isRegistered || Boolean(regStatus?.gymId)) && (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           {/* Gym Information */}
           <Card id="gym-info-card" className="glass-card scroll-mt-24">
@@ -765,6 +766,7 @@ export default function SettingsPage() {
             </Button>
           </div>
         </form>
+        )}
 
         {/* Danger Zone: Permanent Account Deletion */}
         <Card className="glass-card border-destructive/40 bg-destructive/5">
