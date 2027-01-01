@@ -36,28 +36,30 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-.vy-cinematic-root[data-vy-theme="light"] {
-  --bg: #f6f6f2;
+.vy-cinematic-root[data-vy-theme="light"],
+html.light .vy-cinematic-root,
+.tip-scope[data-theme="light"] .vy-cinematic-root {
+  --bg: #f5f5f0;
   --surface: #ffffff;
-  --surface-2: #ecece6;
-  --surface-band: rgba(17, 18, 22, 0.03);
-  --surface-subtle: rgba(17, 18, 22, 0.045);
-  --media-well: rgba(17, 18, 22, 0.045);
-  --ring-track: rgba(17, 18, 22, 0.1);
-  --footer-bg: #eeefe8;
-  --accent: #687000;
+  --surface-2: #e9e9e1;
+  --surface-band: #ecece5;
+  --surface-subtle: #efefe9;
+  --media-well: #f0f0ea;
+  --ring-track: #d9dadf;
+  --footer-bg: #e7e7df;
+  --accent: #4d5400;
   --accent-bright: #e9f238;
-  --accent-soft: #858f00;
-  --accent-soft-bg: rgba(104, 112, 0, 0.1);
-  --accent-border: rgba(104, 112, 0, 0.34);
-  --text: #111216;
-  --text-strong: #111216;
-  --text-body: #2c2d35;
-  --text-faint: rgba(17, 18, 22, 0.22);
-  --muted: #52545d;
-  --border: rgba(17, 18, 22, 0.12);
-  --border-accent: rgba(104, 112, 0, 0.45);
-  --glass: rgba(255, 255, 255, 0.85);
+  --accent-soft: #6f7900;
+  --accent-soft-bg: #f0f3cc;
+  --accent-border: #b8c23b;
+  --text: #0d0e12;
+  --text-strong: #0d0e12;
+  --text-body: #23252d;
+  --text-faint: #bfc1c9;
+  --muted: #4b4e59;
+  --border: #d5d6dc;
+  --border-accent: #8d9600;
+  --glass: rgba(255, 255, 255, 0.92);
 }
 
 .vy-cinematic-root h1,
@@ -177,9 +179,12 @@
   transition: transform 0.35s var(--ease), border-color 0.35s var(--ease), box-shadow 0.35s var(--ease);
 }
 
-.vy-cinematic-root[data-vy-theme="light"] .vy-eco-card {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98), rgba(246, 246, 241, 0.96));
-  box-shadow: 0 12px 32px -18px rgba(17, 18, 22, 0.14);
+.vy-cinematic-root[data-vy-theme="light"] .vy-eco-card,
+html.light .vy-cinematic-root .vy-eco-card,
+.tip-scope[data-theme="light"] .vy-cinematic-root .vy-eco-card {
+  background: #ffffff;
+  border-color: #d5d6dc;
+  box-shadow: 0 10px 28px -16px rgba(17, 18, 22, 0.16);
 }
 
 .vy-eco-card:hover {
@@ -188,8 +193,11 @@
   box-shadow: 0 24px 60px -24px rgba(233, 242, 56, 0.28);
 }
 
-.vy-cinematic-root[data-vy-theme="light"] .vy-eco-card:hover {
-  box-shadow: 0 24px 50px -22px rgba(104, 112, 0, 0.22);
+.vy-cinematic-root[data-vy-theme="light"] .vy-eco-card:hover,
+html.light .vy-cinematic-root .vy-eco-card:hover,
+.tip-scope[data-theme="light"] .vy-cinematic-root .vy-eco-card:hover {
+  border-color: #8d9600;
+  box-shadow: 0 20px 44px -20px rgba(77, 84, 0, 0.22);
 }
 
 .vy-eco-card-highlight {
@@ -197,8 +205,11 @@
   box-shadow: 0 18px 50px -28px rgba(233, 242, 56, 0.28);
 }
 
-.vy-cinematic-root[data-vy-theme="light"] .vy-eco-card-highlight {
-  box-shadow: 0 18px 42px -24px rgba(104, 112, 0, 0.24);
+.vy-cinematic-root[data-vy-theme="light"] .vy-eco-card-highlight,
+html.light .vy-cinematic-root .vy-eco-card-highlight,
+.tip-scope[data-theme="light"] .vy-cinematic-root .vy-eco-card-highlight {
+  border-color: #8d9600;
+  box-shadow: 0 18px 40px -22px rgba(77, 84, 0, 0.24);
 }
 
 /* Scan line animation for AI Nutrition Vision */

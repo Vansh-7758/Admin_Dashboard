@@ -30,7 +30,7 @@ export default async function LandingPage() {
   const { plans, stats } = await getLandingPageData()
 
   return (
-    <div className={`${montserrat.variable} ${outfit.variable} vy-cinematic-root`}>
+    <div className={`${montserrat.variable} ${outfit.variable}`}>
       <CinematicLandingShell plans={plans} stats={stats} />
     </div>
   )

@@ -101,8 +101,8 @@ export function CinematicNav({ theme }: CinematicNavProps) {
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             className="md:hidden h-9 w-9 rounded-xl flex items-center justify-center border cursor-pointer"
             style={{
-              borderColor: 'var(--border)',
-              background: 'rgba(255,255,255,0.05)',
+              borderColor: scrolled ? 'var(--border)' : 'rgba(255,255,255,0.2)',
+              background: scrolled ? 'var(--surface-subtle)' : 'rgba(255,255,255,0.08)',
               color: scrolled ? 'var(--text)' : '#F5F5F5',
             }}
           >
