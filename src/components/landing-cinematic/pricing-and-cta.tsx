@@ -248,9 +248,9 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
                 </Link>
               </li>
               <li>
-                <a href="#pricing" className="hover:opacity-75 transition-opacity">
+                <Link href="/onboarding" className="hover:opacity-75 transition-opacity">
                   Register Gym Account
-                </a>
+                </Link>
               </li>
             </ul>
           </div>
