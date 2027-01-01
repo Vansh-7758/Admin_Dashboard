@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Menu, Moon, Sun, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
+import { ThemeTipToggle } from '@/components/motionbits/theme-tip'
 
 interface CinematicNavProps {
   theme: 'dark' | 'light'
-  onToggleTheme: () => void
 }
 
 const NAV_LINKS = [
@@ -17,7 +17,7 @@ const NAV_LINKS = [
   { label: 'Contact', href: '#contact' },
 ]
 
-export function CinematicNav({ theme, onToggleTheme }: CinematicNavProps) {
+export function CinematicNav({ theme }: CinematicNavProps) {
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -74,19 +74,14 @@ export function CinematicNav({ theme, onToggleTheme }: CinematicNavProps) {
 
         {/* Right: Theme Toggle & Login */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label="Toggle theme"
-            className="h-9 w-9 md:h-10 md:w-10 rounded-xl flex items-center justify-center border transition-colors cursor-pointer"
-            style={{
-              borderColor: 'var(--border)',
-              background: 'rgba(255,255,255,0.05)',
-              color: scrolled ? 'var(--text)' : '#F5F5F5',
-            }}
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          <ThemeTipToggle
+            label="Toggle dark theme"
+            className={
+              !scrolled && theme === 'light'
+                ? '[--tip-toggle:36px] md:[--tip-toggle:40px] [--tip-fg:#F5F5F5] [--tip-accent:#E9F238]'
+                : '[--tip-toggle:36px] md:[--tip-toggle:40px]'
+            }
+          />
 
           <Link
             href="/dashboard"

@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
 import type { LandingPlanDTO, LandingStatsDTO } from '@/lib/landing-data'
+import { useThemeTip } from '@/components/motionbits/theme-tip'
 import { AtmosphereCanvas } from './atmosphere-canvas'
 import { CinematicNav } from './cinematic-nav'
 import { CinematicHero } from './cinematic-hero'
@@ -17,7 +17,7 @@ interface CinematicLandingShellProps {
 }
 
 export function CinematicLandingShell({ plans, stats }: CinematicLandingShellProps) {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
+  const { theme } = useThemeTip()
 
   return (
     <div
@@ -25,10 +25,7 @@ export function CinematicLandingShell({ plans, stats }: CinematicLandingShellPro
       className="vy-cinematic-root relative min-h-screen"
     >
       <AtmosphereCanvas theme={theme} />
-      <CinematicNav
-        theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-      />
+      <CinematicNav theme={theme} />
       <main className="relative z-10">
         <CinematicHero stats={stats} />
         <EcosystemSection />
