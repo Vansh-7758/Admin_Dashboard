@@ -21,7 +21,7 @@ import { useToast } from '@/components/ui/toast'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useSettings, useUpdateSettings } from '@/hooks/use-settings'
-import { Settings, Save, ShieldAlert, Building2, CheckCircle2, AlertCircle, Activity, RefreshCw, Pencil, Trash2 } from 'lucide-react'
+import { Settings, Save, ShieldAlert, Building2, CheckCircle2, AlertCircle, Activity, RefreshCw, Pencil, Trash2, Upload } from 'lucide-react'
 import { useEffect, useState, useCallback } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { registerGymSchema, type RegisterGymInput } from '@/lib/validators/gym'
@@ -173,6 +173,13 @@ export default function SettingsPage() {
       logoUrl: '',
     },
   })
+
+  const watchedRegLogoUrl = (regForm.watch('logoUrl') || '').trim()
+  const [failedRegPreviewUrl, setFailedRegPreviewUrl] = useState<string | null>(null)
+  const regPreviewLogoSrc =
+    watchedRegLogoUrl && failedRegPreviewUrl !== watchedRegLogoUrl
+      ? watchedRegLogoUrl
+      : '/vyayam-logo.jpg'
 
   const fetchRegistrationStatus = useCallback(async () => {
     try {
@@ -463,14 +470,82 @@ export default function SettingsPage() {
                         {...regForm.register('phone')}
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="reg-logo">Logo URL</Label>
-                      <Input
-                        id="reg-logo"
-                        placeholder="https://example.com/logo.png"
-                        error={regForm.formState.errors.logoUrl?.message}
-                        {...regForm.register('logoUrl')}
-                      />
+                    <div className="space-y-2 md:col-span-2">
+                      <Label htmlFor="reg-logo">Logo URL (or Upload Image)</Label>
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden border border-primary/20 bg-card shrink-0">
+                          <img
+                            src={regPreviewLogoSrc}
+                            alt="Gym logo preview"
+                            className="h-full w-full object-cover"
+                            referrerPolicy="no-referrer"
+                            onError={() => {
+                              if (watchedRegLogoUrl && failedRegPreviewUrl !== watchedRegLogoUrl) {
+                                setFailedRegPreviewUrl(watchedRegLogoUrl)
+                              }
+                            }}
+                          />
+                        </div>
+                        <div className="flex-1 flex flex-col sm:flex-row gap-2">
+                          <Input
+                            id="reg-logo"
+                            placeholder="https://example.com/logo.png"
+                            value={watchedRegLogoUrl.startsWith('data:image/') ? '' : (regForm.watch('logoUrl') || '')}
+                            onChange={(e) => {
+                              setFailedRegPreviewUrl(null)
+                              regForm.setValue('logoUrl', e.target.value, { shouldDirty: true, shouldValidate: true })
+                            }}
+                            error={regForm.formState.errors.logoUrl?.message}
+                          />
+                          <label className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-secondary/60 hover:bg-secondary text-xs font-semibold cursor-pointer shrink-0 transition-colors">
+                            <Upload className="h-3.5 w-3.5" />
+                            <span>Upload</span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/gif"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0]
+                                if (!file) return
+                                if (!/^image\/(?:png|jpe?g|webp|gif)$/i.test(file.type)) {
+                                  toast({ title: 'Unsupported File', description: 'Please upload PNG, JPG, WEBP, or GIF.', variant: 'error' })
+                                  return
+                                }
+                                if (file.size > 1024 * 1024) {
+                                  toast({ title: 'Image Too Large', description: 'Max logo size is 1 MB.', variant: 'error' })
+                                  return
+                                }
+                                const reader = new FileReader()
+                                reader.onload = () => {
+                                  if (typeof reader.result === 'string') {
+                                    setFailedRegPreviewUrl(null)
+                                    regForm.setValue('logoUrl', reader.result, { shouldDirty: true, shouldValidate: true })
+                                  }
+                                }
+                                reader.readAsDataURL(file)
+                                e.target.value = ''
+                              }}
+                            />
+                          </label>
+                          {watchedRegLogoUrl && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="shrink-0"
+                              onClick={() => {
+                                regForm.setValue('logoUrl', '', { shouldDirty: true, shouldValidate: true })
+                                setFailedRegPreviewUrl(null)
+                              }}
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Optional — paste an image URL or upload PNG/JPG/WEBP/GIF up to 1 MB.
+                      </p>
                     </div>
                   </div>
 

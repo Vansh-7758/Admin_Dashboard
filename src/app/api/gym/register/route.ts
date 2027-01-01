@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
       ...(data.city && { city: data.city }),
       ...(data.state && { state: data.state }),
       ...(data.pincode && { pincode: data.pincode }),
-      ...(data.logoUrl && { logoUrl: data.logoUrl }),
+      ...(data.logoUrl && !/^data:image\//i.test(data.logoUrl) && { logoUrl: data.logoUrl }),
       ownerName: session.name,
       ownerEmail: session.email,
     })

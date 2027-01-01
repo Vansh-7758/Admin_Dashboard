@@ -1,5 +1,17 @@
 import { z } from 'zod'
 
+const isValidLogoValue = (val: string): boolean => {
+  if (val === '') return true
+  if (val.startsWith('/') && !val.startsWith('//')) return true
+  if (/^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(val)) return true
+  try {
+    const parsed = new URL(val)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 export const registerGymSchema = z.object({
   name: z
     .string()
@@ -20,7 +32,8 @@ export const registerGymSchema = z.object({
   logoUrl: z
     .string()
     .trim()
-    .url('Logo URL must be a valid URL')
+    .max(2_000_000, 'Logo image is too large (max 1 MB recommended)')
+    .refine(isValidLogoValue, 'Logo must be a valid image URL or PNG/JPG/WEBP/GIF upload')
     .optional()
     .or(z.literal('')),
 })
