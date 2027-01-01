@@ -37,7 +37,10 @@ export function IntelligenceShowcase() {
           style={{ opacity: block1, transform: `translate3d(0, ${lerp(28, 0, block1)}px, 0)` }}
         >
           <div className="space-y-5">
-            <span className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.18em] text-[#E9F238] uppercase">
+            <span
+              className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.18em] uppercase"
+              style={{ color: 'var(--accent)' }}
+            >
               <Activity className="h-4 w-4" /> A · Biometric Intelligence
             </span>
             <h3 className="text-2xl sm:text-3xl md:text-4xl uppercase leading-tight">
@@ -51,7 +54,12 @@ export function IntelligenceShowcase() {
                 (label) => (
                   <div
                     key={label}
-                    className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs sm:text-sm font-medium text-white/90"
+                    className="rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium"
+                    style={{
+                      borderColor: 'var(--border)',
+                      background: 'var(--surface-subtle)',
+                      color: 'var(--text-body)',
+                    }}
                   >
                     {label}
                   </div>
@@ -63,25 +71,25 @@ export function IntelligenceShowcase() {
           <div className="vy-eco-card p-8 sm:p-10 flex flex-col items-center justify-center relative">
             <div className="relative h-56 w-56 sm:h-64 sm:w-64 flex items-center justify-center">
               <svg className="h-full w-full -rotate-90" viewBox="0 0 220 220">
-                <circle cx="110" cy="110" r="92" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="14" />
+                <circle cx="110" cy="110" r="92" fill="none" stroke="var(--ring-track)" strokeWidth="14" />
                 <circle
                   cx="110"
                   cy="110"
                   r="92"
                   fill="none"
-                  stroke="#E9F238"
+                  stroke="var(--accent)"
                   strokeWidth="14"
                   strokeLinecap="round"
                   strokeDasharray={2 * Math.PI * 92}
                   strokeDashoffset={2 * Math.PI * 92 * (1 - ringProgress)}
                 />
-                <circle cx="110" cy="110" r="68" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="8" />
+                <circle cx="110" cy="110" r="68" fill="none" stroke="var(--ring-track)" strokeWidth="8" />
                 <circle
                   cx="110"
                   cy="110"
                   r="68"
                   fill="none"
-                  stroke="#C9D42E"
+                  stroke="var(--accent-soft)"
                   strokeWidth="8"
                   strokeLinecap="round"
                   strokeDasharray={2 * Math.PI * 68}
@@ -89,10 +97,13 @@ export function IntelligenceShowcase() {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="vy-display text-4xl sm:text-5xl text-white">
+                <span className="vy-display text-4xl sm:text-5xl" style={{ color: 'var(--text-strong)' }}>
                   {Math.round(ringProgress * 100)}%
                 </span>
-                <span className="text-[10px] font-semibold tracking-[0.2em] text-[#E9F238] uppercase mt-1">
+                <span
+                  className="text-[10px] font-semibold tracking-[0.2em] uppercase mt-1"
+                  style={{ color: 'var(--accent)' }}
+                >
                   Demo Readiness
                 </span>
               </div>
@@ -121,7 +132,7 @@ export function IntelligenceShowcase() {
                 <path
                   key={idx}
                   d={d}
-                  stroke="#E9F238"
+                  stroke="var(--accent)"
                   strokeOpacity="0.7"
                   strokeWidth="2"
                   className="vy-dash-flow"
@@ -135,9 +146,9 @@ export function IntelligenceShowcase() {
                 { y: 208, label: 'Mobility Spec.' },
               ].map((node) => (
                 <g key={node.label}>
-                  <circle cx="85" cy={node.y} r="14" fill="#E9F238" />
-                  <circle cx="85" cy={node.y} r="22" stroke="#E9F238" strokeOpacity="0.28" strokeWidth="1.5" />
-                  <text x="85" y={node.y + 38} textAnchor="middle" fill="#F5F5F5" fontSize="11" fontWeight="600">
+                  <circle cx="85" cy={node.y} r="14" fill="var(--accent)" />
+                  <circle cx="85" cy={node.y} r="22" stroke="var(--accent)" strokeOpacity="0.28" strokeWidth="1.5" />
+                  <text x="85" y={node.y + 38} textAnchor="middle" fill="var(--text-strong)" fontSize="11" fontWeight="600">
                     {node.label}
                   </text>
                 </g>
@@ -151,8 +162,8 @@ export function IntelligenceShowcase() {
                 { y: 216, label: 'Goal: Recovery' },
               ].map((node) => (
                 <g key={node.label}>
-                  <circle cx="375" cy={node.y} r="11" fill="#141419" stroke="#E9F238" strokeWidth="2.5" />
-                  <text x="375" y={node.y + 28} textAnchor="middle" fill="#C7C7CE" fontSize="10" fontWeight="500">
+                  <circle cx="375" cy={node.y} r="11" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2.5" />
+                  <text x="375" y={node.y + 28} textAnchor="middle" fill="var(--text-body)" fontSize="10" fontWeight="500">
                     {node.label}
                   </text>
                 </g>
@@ -164,7 +175,10 @@ export function IntelligenceShowcase() {
           </div>
 
           <div className="space-y-5 order-1 lg:order-2">
-            <span className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.18em] text-[#E9F238] uppercase">
+            <span
+              className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.18em] uppercase"
+              style={{ color: 'var(--accent)' }}
+            >
               <GitBranch className="h-4 w-4" /> B · Smart Allocation
             </span>
             <h3 className="text-2xl sm:text-3xl md:text-4xl uppercase leading-tight">
@@ -182,7 +196,10 @@ export function IntelligenceShowcase() {
           style={{ opacity: block3, transform: `translate3d(0, ${lerp(28, 0, block3)}px, 0)` }}
         >
           <div className="space-y-5">
-            <span className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.18em] text-[#E9F238] uppercase">
+            <span
+              className="inline-flex items-center gap-2 text-xs font-bold tracking-[0.18em] uppercase"
+              style={{ color: 'var(--accent)' }}
+            >
               <Utensils className="h-4 w-4" /> C · Nutrition Vision
             </span>
             <h3 className="text-2xl sm:text-3xl md:text-4xl uppercase leading-tight">
@@ -198,10 +215,20 @@ export function IntelligenceShowcase() {
                 { label: 'Fats', value: '18 g', pct: '45%' },
               ].map((m) => (
                 <div key={m.label} className="vy-eco-card p-4 space-y-2 text-center">
-                  <p className="text-xl sm:text-2xl vy-display text-[#E9F238]">{m.value}</p>
-                  <p className="text-xs font-medium text-white/80">{m.label}</p>
-                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                    <div className="h-full bg-[#E9F238]" style={{ width: m.pct }} />
+                  <p className="text-xl sm:text-2xl vy-display" style={{ color: 'var(--accent)' }}>
+                    {m.value}
+                  </p>
+                  <p className="text-xs font-medium" style={{ color: 'var(--text-body)' }}>
+                    {m.label}
+                  </p>
+                  <div
+                    className="h-1.5 rounded-full overflow-hidden"
+                    style={{ background: 'var(--ring-track)' }}
+                  >
+                    <div
+                      className="h-full"
+                      style={{ width: m.pct, background: 'var(--accent)' }}
+                    />
                   </div>
                 </div>
               ))}

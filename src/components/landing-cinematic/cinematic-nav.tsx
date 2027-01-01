@@ -87,7 +87,7 @@ export function CinematicNav({ theme }: CinematicNavProps) {
             href="/dashboard"
             className="px-4 md:px-5 py-2 md:py-2.5 rounded-[12px] text-xs md:text-sm font-bold tracking-tight transition-transform duration-200 hover:-translate-y-0.5"
             style={{
-              background: 'var(--accent)',
+              background: 'var(--accent-bright)',
               color: '#111113',
               boxShadow: '0 8px 24px -10px rgba(233, 242, 56, 0.5)',
             }}

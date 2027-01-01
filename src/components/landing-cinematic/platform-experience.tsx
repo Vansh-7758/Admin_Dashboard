@@ -82,7 +82,7 @@ export function PlatformExperience() {
   return (
     <section
       className="relative py-24 md:py-32 px-4 sm:px-6 lg:px-8 border-y"
-      style={{ borderColor: 'var(--border)', background: 'rgba(20,20,25,0.34)' }}
+      style={{ borderColor: 'var(--border)', background: 'var(--surface-band)' }}
     >
       <div className="max-w-7xl mx-auto space-y-16">
         <div className="text-center max-w-3xl mx-auto space-y-4">
@@ -106,7 +106,10 @@ export function PlatformExperience() {
               >
                 {/* Text */}
                 <div className={`space-y-4 ${reverse ? 'lg:order-2' : ''}`}>
-                  <span className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.18em] text-[#E9F238] uppercase">
+                  <span
+                    className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.18em] uppercase"
+                    style={{ color: 'var(--accent)' }}
+                  >
                     <Icon className="h-4 w-4" /> {mod.category}
                   </span>
                   <h3 className="text-2xl sm:text-3xl uppercase">{mod.title}</h3>
@@ -115,7 +118,8 @@ export function PlatformExperience() {
                   </p>
                   <Link
                     href={mod.href}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#E9F238] hover:underline pt-1"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold hover:underline pt-1"
+                    style={{ color: 'var(--accent)' }}
                   >
                     Explore feature <ArrowUpRight className="h-4 w-4" />
                   </Link>
@@ -123,13 +127,27 @@ export function PlatformExperience() {
 
                 {/* Illustrative UI Preview */}
                 <div className={`${reverse ? 'lg:order-1' : ''}`}>
-                  <div className="rounded-2xl border border-white/10 bg-[#0D0E12] p-5 sm:p-6 space-y-4 shadow-inner">
-                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <div
+                    className="rounded-2xl border p-5 sm:p-6 space-y-4 shadow-inner"
+                    style={{ borderColor: 'var(--border)', background: 'var(--media-well)' }}
+                  >
+                    <div
+                      className="flex items-center justify-between border-b pb-3"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
                       <div className="flex items-center gap-2">
-                        <span className="h-2.5 w-2.5 rounded-full bg-[#E9F238]/80" />
-                        <span className="text-xs font-semibold text-white/85">{mod.title}</span>
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ background: 'var(--accent)' }}
+                        />
+                        <span className="text-xs font-semibold" style={{ color: 'var(--text-strong)' }}>
+                          {mod.title}
+                        </span>
                       </div>
-                      <span className="text-[10px] tracking-[0.15em] text-white/45 uppercase">
+                      <span
+                        className="text-[10px] tracking-[0.15em] uppercase"
+                        style={{ color: 'var(--muted)' }}
+                      >
                         Illustration
                       </span>
                     </div>
@@ -138,12 +156,22 @@ export function PlatformExperience() {
                       {mod.metrics.map((metric) => (
                         <div
                           key={metric.k}
-                          className="rounded-xl border border-white/10 bg-white/[0.03] p-3.5"
+                          className="rounded-xl border p-3.5"
+                          style={{
+                            borderColor: 'var(--border)',
+                            background: 'var(--surface)',
+                          }}
                         >
-                          <p className="text-[10px] uppercase tracking-wider text-white/50">
+                          <p
+                            className="text-[10px] uppercase tracking-wider"
+                            style={{ color: 'var(--muted)' }}
+                          >
                             {metric.k}
                           </p>
-                          <p className="vy-display text-sm sm:text-base text-[#E9F238] mt-1">
+                          <p
+                            className="vy-display text-sm sm:text-base mt-1"
+                            style={{ color: 'var(--accent)' }}
+                          >
                             {metric.v}
                           </p>
                         </div>
@@ -160,8 +188,8 @@ export function PlatformExperience() {
                             height: `${h}%`,
                             background:
                               i >= 6
-                                ? 'linear-gradient(to top, rgba(233,242,56,0.45), #E9F238)'
-                                : 'rgba(255,255,255,0.09)',
+                                ? 'var(--accent)'
+                                : 'var(--ring-track)',
                           }}
                         />
                       ))}

@@ -43,27 +43,40 @@ export function EcosystemSection() {
           >
             <div className="space-y-5">
               <div className="flex items-center justify-between">
-                <div className="h-12 w-12 rounded-2xl flex items-center justify-center border border-[#E9F238]/30 bg-[#E9F238]/10 text-[#E9F238]">
+                <div
+                  className="h-12 w-12 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    borderColor: 'var(--accent-border)',
+                    background: 'var(--accent-soft-bg)',
+                    color: 'var(--accent)',
+                  }}
+                >
                   <Activity className="h-6 w-6" />
                 </div>
-                <span className="text-[10px] font-bold tracking-[0.16em] uppercase px-2.5 py-1 rounded-full border border-white/15 text-white/80">
+                <span
+                  className="text-[10px] font-bold tracking-[0.16em] uppercase px-2.5 py-1 rounded-full border"
+                  style={{ borderColor: 'var(--border)', color: 'var(--text-body)' }}
+                >
                   Real-Time AI
                 </span>
               </div>
 
               {/* Subtle heartbeat visual */}
-              <div className="rounded-2xl border border-white/10 bg-black/35 p-4 overflow-hidden">
+              <div
+                className="rounded-2xl border p-4 overflow-hidden"
+                style={{ borderColor: 'var(--border)', background: 'var(--media-well)' }}
+              >
                 <svg className="w-full h-16" viewBox="0 0 280 64" fill="none">
                   <path
                     d="M0 36 H55 L72 18 L92 52 L112 10 L132 48 L150 32 H200 L216 24 L232 40 L248 32 H280"
-                    stroke="#E9F238"
+                    stroke="var(--accent)"
                     strokeWidth="2.2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     className="vy-dash-flow"
                   />
-                  <circle cx="112" cy="10" r="3.5" fill="#E9F238" />
-                  <circle cx="150" cy="32" r="3.5" fill="#E9F238" />
+                  <circle cx="112" cy="10" r="3.5" fill="var(--accent)" />
+                  <circle cx="150" cy="32" r="3.5" fill="var(--accent)" />
                 </svg>
               </div>
 
@@ -91,13 +104,23 @@ export function EcosystemSection() {
                 <div className="h-12 w-12 rounded-2xl flex items-center justify-center bg-[#E9F238] text-[#111113] shadow-[0_10px_28px_-10px_rgba(233,242,56,0.7)]">
                   <GitBranch className="h-6 w-6" />
                 </div>
-                <span className="text-[10px] font-bold tracking-[0.16em] uppercase px-2.5 py-1 rounded-full bg-[#E9F238]/15 border border-[#E9F238]/40 text-[#E9F238]">
+                <span
+                  className="text-[10px] font-bold tracking-[0.16em] uppercase px-2.5 py-1 rounded-full border"
+                  style={{
+                    background: 'var(--accent-soft-bg)',
+                    borderColor: 'var(--accent-border)',
+                    color: 'var(--accent)',
+                  }}
+                >
                   Load Balanced
                 </span>
               </div>
 
               {/* Animated node connections */}
-              <div className="rounded-2xl border border-[#E9F238]/25 bg-black/40 p-4">
+              <div
+                className="rounded-2xl border p-4"
+                style={{ borderColor: 'var(--accent-border)', background: 'var(--media-well)' }}
+              >
                 <svg className="w-full h-16" viewBox="0 0 280 64" fill="none">
                   {[
                     [44, 16, 140, 32],
@@ -112,18 +135,18 @@ export function EcosystemSection() {
                       y1={y1}
                       x2={x2}
                       y2={y2}
-                      stroke="#E9F238"
+                      stroke="var(--accent)"
                       strokeOpacity="0.7"
                       strokeWidth="1.6"
                       className="vy-dash-flow"
                     />
                   ))}
-                  <circle cx="44" cy="16" r="6" fill="#E9F238" />
-                  <circle cx="44" cy="48" r="6" fill="#E9F238" />
-                  <circle cx="140" cy="32" r="10" fill="#141419" stroke="#E9F238" strokeWidth="2.5" />
-                  <circle cx="236" cy="12" r="5" fill="#141419" stroke="#E9F238" strokeWidth="2" />
-                  <circle cx="236" cy="32" r="5" fill="#141419" stroke="#E9F238" strokeWidth="2" />
-                  <circle cx="236" cy="52" r="5" fill="#141419" stroke="#E9F238" strokeWidth="2" />
+                  <circle cx="44" cy="16" r="6" fill="var(--accent)" />
+                  <circle cx="44" cy="48" r="6" fill="var(--accent)" />
+                  <circle cx="140" cy="32" r="10" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2.5" />
+                  <circle cx="236" cy="12" r="5" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2" />
+                  <circle cx="236" cy="32" r="5" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2" />
+                  <circle cx="236" cy="52" r="5" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2" />
                 </svg>
               </div>
 
@@ -148,16 +171,29 @@ export function EcosystemSection() {
           >
             <div className="space-y-5">
               <div className="flex items-center justify-between">
-                <div className="h-12 w-12 rounded-2xl flex items-center justify-center border border-[#E9F238]/30 bg-[#E9F238]/10 text-[#E9F238]">
+                <div
+                  className="h-12 w-12 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    borderColor: 'var(--accent-border)',
+                    background: 'var(--accent-soft-bg)',
+                    color: 'var(--accent)',
+                  }}
+                >
                   <Apple className="h-6 w-6" />
                 </div>
-                <span className="text-[10px] font-bold tracking-[0.16em] uppercase px-2.5 py-1 rounded-full border border-white/15 text-white/80">
+                <span
+                  className="text-[10px] font-bold tracking-[0.16em] uppercase px-2.5 py-1 rounded-full border"
+                  style={{ borderColor: 'var(--border)', color: 'var(--text-body)' }}
+                >
                   Computer Vision
                 </span>
               </div>
 
               {/* Mini meal scan preview */}
-              <div className="relative rounded-2xl border border-white/10 overflow-hidden h-24 bg-[#141419]">
+              <div
+                className="relative rounded-2xl border overflow-hidden h-24 bg-[#141419]"
+                style={{ borderColor: 'var(--border)' }}
+              >
                 <img
                   src="/preview-landing/meal-scan.jpg"
                   alt="Meal scanning illustration"

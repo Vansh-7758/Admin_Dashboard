@@ -39,11 +39,15 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
                 type="button"
                 aria-label="Toggle billing cycle"
                 onClick={() => setAnnual((prev) => !prev)}
-                className="relative inline-flex h-7 w-14 rounded-full bg-white/10 border border-white/15 p-0.5 cursor-pointer"
+                className="relative inline-flex h-7 w-14 rounded-full border p-0.5 cursor-pointer"
+                style={{ background: 'var(--surface-subtle)', borderColor: 'var(--border)' }}
               >
                 <span
-                  className="inline-block h-5 w-5 rounded-full bg-[#E9F238] transition-transform duration-200"
-                  style={{ transform: annual ? 'translateX(28px)' : 'translateX(0px)' }}
+                  className="inline-block h-5 w-5 rounded-full transition-transform duration-200"
+                  style={{
+                    background: 'var(--accent)',
+                    transform: annual ? 'translateX(28px)' : 'translateX(0px)',
+                  }}
                 />
               </button>
               <span
@@ -52,7 +56,14 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
                 style={{ color: annual ? 'var(--text)' : 'var(--muted)' }}
               >
                 Annual
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E9F238]/15 border border-[#E9F238]/35 text-[#E9F238]">
+                <span
+                  className="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                  style={{
+                    background: 'var(--accent-soft-bg)',
+                    borderColor: 'var(--accent-border)',
+                    color: 'var(--accent)',
+                  }}
+                >
                   Save 20%
                 </span>
               </span>
@@ -68,11 +79,14 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
                 <div
                   key={plan.id}
                   className={`relative vy-eco-card p-8 flex flex-col justify-between ${
-                    plan.popular ? 'vy-eco-card-highlight border-[#E9F238]/55' : ''
+                    plan.popular ? 'vy-eco-card-highlight' : ''
                   }`}
                 >
                   {plan.popular && (
-                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-[#E9F238] text-[#111113] text-[10px] font-extrabold uppercase tracking-[0.16em] flex items-center gap-1.5 whitespace-nowrap shadow-lg">
+                    <div
+                      className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-[0.16em] flex items-center gap-1.5 whitespace-nowrap shadow-lg"
+                      style={{ background: 'var(--accent-bright)', color: '#111113' }}
+                    >
                       <Award className="h-3 w-3" /> Recommended
                     </div>
                   )}
@@ -104,10 +118,17 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
                       </p>
                     </div>
 
-                    <ul className="space-y-3 pt-4 border-t border-white/10 text-sm">
+                    <ul
+                      className="space-y-3 pt-4 border-t text-sm"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
                       {plan.features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2.5 text-white/85">
-                          <Check className="h-4 w-4 text-[#E9F238] shrink-0 mt-0.5" />
+                        <li
+                          key={feat}
+                          className="flex items-start gap-2.5 font-medium"
+                          style={{ color: 'var(--text-body)' }}
+                        >
+                          <Check className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--accent)' }} />
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -128,16 +149,28 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
       </section>
 
       {/* === FINAL CINEMATIC CTA === */}
-      <section className="relative py-28 md:py-36 px-4 sm:px-6 lg:px-8 overflow-hidden border-t border-white/10">
+      <section
+        className="relative py-28 md:py-36 px-4 sm:px-6 lg:px-8 overflow-hidden border-t"
+        style={{ borderColor: 'var(--border)' }}
+      >
         {/* Abstract glowing circular ecosystem backdrop */}
         <div
           aria-hidden="true"
           className="absolute inset-0 flex items-center justify-center pointer-events-none"
         >
           <div className="relative w-[min(92vw,760px)] aspect-square opacity-50">
-            <div className="absolute inset-0 rounded-full border border-[#E9F238]/20 vy-orbit-slow" />
-            <div className="absolute inset-[14%] rounded-full border border-dashed border-[#E9F238]/25 vy-orbit-reverse" />
-            <div className="absolute inset-[30%] rounded-full border border-white/10" />
+            <div
+              className="absolute inset-0 rounded-full border vy-orbit-slow"
+              style={{ borderColor: 'var(--accent-border)' }}
+            />
+            <div
+              className="absolute inset-[14%] rounded-full border border-dashed vy-orbit-reverse"
+              style={{ borderColor: 'var(--accent-border)' }}
+            />
+            <div
+              className="absolute inset-[30%] rounded-full border"
+              style={{ borderColor: 'var(--border)' }}
+            />
             <div
               className="absolute inset-[34%] rounded-full blur-3xl"
               style={{ background: 'radial-gradient(circle, rgba(233,242,56,0.22), transparent 70%)' }}
@@ -169,12 +202,15 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
       <footer
         id="contact"
         className="relative z-10 border-t px-4 sm:px-6 lg:px-8 py-14"
-        style={{ borderColor: 'var(--border)', background: 'rgba(12,12,16,0.92)' }}
+        style={{ borderColor: 'var(--border)', background: 'var(--footer-bg)' }}
       >
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10">
           <div className="md:col-span-2 space-y-4">
             <Link href="/" className="inline-flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl overflow-hidden border border-[#E9F238]/35 bg-[#141419]">
+              <div
+                className="h-9 w-9 rounded-xl overflow-hidden border bg-[#141419]"
+                style={{ borderColor: 'var(--accent-border)' }}
+              >
                 <img
                   src="/assets/vyayam-ai-logo.png"
                   alt="VyayamAI"
@@ -190,26 +226,29 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
             </p>
             <div className="flex items-center gap-5 text-xs" style={{ color: 'var(--muted)' }}>
               <span className="inline-flex items-center gap-1.5">
-                <Shield className="h-3.5 w-3.5 text-[#E9F238]" /> Multi-Tenant Isolated
+                <Shield className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} /> Multi-Tenant Isolated
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Lock className="h-3.5 w-3.5 text-[#E9F238]" /> Encrypted Auth
+                <Lock className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} /> Encrypted Auth
               </span>
             </div>
           </div>
 
           <div className="space-y-3">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white">
+            <p
+              className="text-xs font-bold uppercase tracking-[0.18em]"
+              style={{ color: 'var(--text-strong)' }}
+            >
               Portals &amp; Access
             </p>
             <ul className="space-y-2 text-sm" style={{ color: 'var(--muted)' }}>
               <li>
-                <Link href="/dashboard" className="hover:text-[#E9F238] transition-colors">
+                <Link href="/dashboard" className="hover:opacity-75 transition-opacity">
                   Gym Owner Login
                 </Link>
               </li>
               <li>
-                <a href="#pricing" className="hover:text-[#E9F238] transition-colors">
+                <a href="#pricing" className="hover:opacity-75 transition-opacity">
                   Register Gym Account
                 </a>
               </li>
@@ -217,24 +256,27 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
           </div>
 
           <div className="space-y-3">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white">
+            <p
+              className="text-xs font-bold uppercase tracking-[0.18em]"
+              style={{ color: 'var(--text-strong)' }}
+            >
               Connect
             </p>
             <ul className="space-y-2 text-sm" style={{ color: 'var(--muted)' }}>
               <li className="flex items-center gap-2">
-                <Mail className="h-3.5 w-3.5 text-[#E9F238]" />
-                <a href="mailto:contact@vyayam.ai" className="hover:text-[#E9F238] transition-colors">
+                <Mail className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                <a href="mailto:contact@vyayam.ai" className="hover:opacity-75 transition-opacity">
                   contact@vyayam.ai
                 </a>
               </li>
               <li className="flex items-center gap-2">
-                <Phone className="h-3.5 w-3.5 text-[#E9F238]" />
-                <a href="tel:+919876543210" className="hover:text-[#E9F238] transition-colors">
+                <Phone className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                <a href="tel:+919876543210" className="hover:opacity-75 transition-opacity">
                   +91 98765 43210
                 </a>
               </li>
               <li className="flex items-center gap-2">
-                <MapPin className="h-3.5 w-3.5 text-[#E9F238]" />
+                <MapPin className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
                 <span>Pune, Maharashtra, India</span>
               </li>
             </ul>
@@ -246,7 +288,7 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
           style={{ borderColor: 'var(--border)', color: 'var(--muted)' }}
         >
           <p>© {new Date().getFullYear()} VyayamAI. All rights reserved.</p>
-          <p>Powered By <strong className="text-[#E9F238]">Vyayam AI</strong></p>
+          <p>Powered By <strong style={{ color: 'var(--accent)' }}>Vyayam AI</strong></p>
         </div>
       </footer>
     </>
