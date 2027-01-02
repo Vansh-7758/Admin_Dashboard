@@ -34,6 +34,7 @@ export async function sendPasswordResetEmail(
       body: JSON.stringify({
         from,
         to: [to],
+        reply_to: process.env.CONTACT_TO_EMAIL?.trim() || 'support@vyayamai.logicpoint.in',
         subject: 'Reset your Vyayam AI Admin password',
         html: `
           <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #111827;">
@@ -94,7 +95,7 @@ export async function sendContactInquiryEmail(
 ): Promise<SendEmailResult> {
   const apiKey = process.env.RESEND_API_KEY?.trim()
   const from = process.env.EMAIL_FROM?.trim() || 'Vyayam AI <onboarding@resend.dev>'
-  const recipient = process.env.CONTACT_TO_EMAIL?.trim() || 'contact@vyayam.ai'
+  const recipient = process.env.CONTACT_TO_EMAIL?.trim() || 'support@vyayamai.logicpoint.in'
 
   if (!apiKey) {
     if (process.env.NODE_ENV !== 'production') {

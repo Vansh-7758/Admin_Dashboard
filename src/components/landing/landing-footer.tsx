@@ -101,8 +101,8 @@ export function LandingFooter() {
             </p>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li>
-                <a href="mailto:contact@vyayam.ai" className="hover:text-primary transition-colors">
-                  contact@vyayam.ai
+                <a href="mailto:support@vyayamai.logicpoint.in" className="hover:text-primary transition-colors">
+                  support@vyayamai.logicpoint.in
                 </a>
               </li>
               <li>

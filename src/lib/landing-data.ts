@@ -171,7 +171,7 @@ export async function getLandingPageData(): Promise<LandingPageData> {
       totalTrainers,
     },
     contactInfo: {
-      email: 'contact@vyayam.ai',
+      email: 'support@vyayamai.logicpoint.in',
       phone: '+91 98765 43210',
       location: 'Pune, Maharashtra, India',
       hours: 'Mon–Fri: 9:00 AM – 5:00 PM',

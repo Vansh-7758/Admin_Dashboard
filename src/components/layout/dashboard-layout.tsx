@@ -16,15 +16,24 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           {children}
         </main>
         <footer className="w-full max-w-7xl mx-auto px-4 md:px-8 pb-6 pt-4 border-t border-border/30">
-          <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-            <img
-              src="/assets/vyayam-ai-logo.png"
-              alt="Vyayam AI"
-              className="h-4 w-4 rounded-sm object-cover opacity-85"
-            />
-            <span>
-              Powered By <strong className="font-semibold text-primary">Vyayam AI</strong>
-            </span>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <img
+                src="/assets/vyayam-ai-logo.png"
+                alt="Vyayam AI"
+                className="h-4 w-4 rounded-sm object-cover opacity-85"
+              />
+              <span>
+                Powered By <strong className="font-semibold text-primary">Vyayam AI</strong>
+              </span>
+            </div>
+            <span className="hidden sm:inline text-border">•</span>
+            <a
+              href="mailto:support@vyayamai.logicpoint.in"
+              className="hover:text-primary transition-colors"
+            >
+              Support: support@vyayamai.logicpoint.in
+            </a>
           </div>
         </footer>
       </div>

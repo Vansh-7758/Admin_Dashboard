@@ -265,8 +265,8 @@ export function PricingAndCta({ plans }: PricingAndCtaProps) {
             <ul className="space-y-2 text-sm" style={{ color: 'var(--muted)' }}>
               <li className="flex items-center gap-2">
                 <Mail className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-                <a href="mailto:contact@vyayam.ai" className="hover:opacity-75 transition-opacity">
-                  contact@vyayam.ai
+                <a href="mailto:support@vyayamai.logicpoint.in" className="hover:opacity-75 transition-opacity">
+                  support@vyayamai.logicpoint.in
                 </a>
               </li>
               <li className="flex items-center gap-2">
