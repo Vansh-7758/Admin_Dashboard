@@ -22,10 +22,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Fail honestly if production email provider is not configured (never leak raw tokens)
+    // Fail honestly if production email provider is not configured (never leak raw tokens or env var names)
     if (process.env.NODE_ENV === 'production' && !process.env.RESEND_API_KEY?.trim()) {
       return errorResponse(
-        'Email delivery is not configured yet. Please contact the administrator to configure RESEND_API_KEY.',
+        'Password reset email service is not active yet. Please contact support@vyayamai.logicpoint.in for assistance.',
         503
       )
     }
